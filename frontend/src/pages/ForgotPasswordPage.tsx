@@ -165,7 +165,7 @@ export default function ForgotPasswordPage({ onNavigate }) {
                         </div>
 
                         {/* Widget Cloudflare Turnstile Asli */}
-                        <div className="flex justify-center">
+                        <div className="w-full">
                             <Turnstile
                                 ref={turnstileRef}
                                 siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || ''}

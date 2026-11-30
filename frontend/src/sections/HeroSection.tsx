@@ -4,17 +4,13 @@ import Section from '../components/Section'
 import Reveal from '../components/Reveal'
 import { PinIcon } from '../components/Icons'
 import { studio } from '../data/studio'
-import { antrean } from '../data/antrean'
 import { cekBuka } from '../lib/jam'
 import { getStudioQueueClosed, subscribeStudioQueueStatus } from '../utils/studioStorage'
 
 export default function HeroSection() {
-    const buka = cekBuka()
-    const defaultServing = antrean.find((a) => a.status === 'dilayani')
-    const defaultSisa = antrean.filter((a) => a.status === 'menunggu').length
-
-    const [sedangDilayani, setSedangDilayani] = useState<any>(defaultServing)
-    const [sisa, setSisa] = useState(defaultSisa)
+    const [buka, setBuka] = useState(cekBuka())
+    const [sedangDilayani, setSedangDilayani] = useState<any>(null)
+    const [sisa, setSisa] = useState(0)
     const [isQueueClosed, setIsQueueClosed] = useState(getStudioQueueClosed)
 
     useEffect(() => {
@@ -26,22 +22,26 @@ export default function HeroSection() {
     useEffect(() => {
         api.get('/queues/live')
             .then((res) => {
-                const items = res.data?.data
-                if (Array.isArray(items) && items.length > 0) {
-                    const active = items.find((a) => String(a.status).toLowerCase() === 'dilayani')
-                    const waiting = items.filter((a) => String(a.status).toLowerCase() === 'menunggu').length
-                    if (active) {
-                        setSedangDilayani({
-                            token: active.nomor || `Q-${active.blok}`,
-                            layanan: active.treatment || 'Layanan Studio',
-                        })
-                    } else {
-                        setSedangDilayani(null)
-                    }
-                    setSisa(waiting)
+                if (typeof res.data?.buka === 'boolean') {
+                    setBuka(res.data.buka)
                 }
+                const items = Array.isArray(res.data?.data) ? res.data.data : []
+                const active = items.find((a) => String(a.status).toLowerCase() === 'dilayani')
+                const waiting = items.filter((a) => String(a.status).toLowerCase() === 'menunggu').length
+                if (active) {
+                    setSedangDilayani({
+                        token: active.nomor || `Q-${active.blok}`,
+                        layanan: active.treatment || 'Layanan Studio',
+                    })
+                } else {
+                    setSedangDilayani(null)
+                }
+                setSisa(waiting)
             })
-            .catch(() => { })
+            .catch(() => {
+                setSedangDilayani(null)
+                setSisa(0)
+            })
     }, [])
 
     return (

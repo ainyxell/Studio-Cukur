@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import api from '../services/api'
 import Section from '../components/Section'
 import Reveal from '../components/Reveal'
-import { antrean as fallbackAntrean } from '../data/antrean'
 import { getStudioQueueClosed, subscribeStudioQueueStatus } from '../utils/studioStorage'
 
 const badge = {
@@ -15,7 +14,7 @@ const badge = {
 }
 
 export default function QueueSection({ onBookingClick }) {
-    const [queueList, setQueueList] = useState(fallbackAntrean)
+    const [queueList, setQueueList] = useState<any[]>([])
     const [isLive, setIsLive] = useState(false)
     const [isQueueClosed, setIsQueueClosed] = useState(getStudioQueueClosed)
 
@@ -32,19 +31,17 @@ export default function QueueSection({ onBookingClick }) {
             try {
                 const res = await api.get('/queues/live')
                 if (!isMounted) return
-                const items = res.data?.data
-                if (Array.isArray(items) && items.length > 0) {
-                    const mapped = items.map((q) => ({
-                        token: q.nomor || `Q-${q.blok}`,
-                        nama: q.nama || 'Pelanggan',
-                        layanan: q.treatment || 'Layanan Studio',
-                        status: String(q.status || 'menunggu').toLowerCase(),
-                    }))
-                    setQueueList(mapped)
-                    setIsLive(true)
-                }
+                const items = Array.isArray(res.data?.data) ? res.data.data : []
+                const mapped = items.map((q) => ({
+                    token: q.nomor || `Q-${q.blok}`,
+                    nama: q.nama || 'Pelanggan',
+                    layanan: q.treatment || 'Layanan Studio',
+                    status: String(q.status || 'menunggu').toLowerCase(),
+                }))
+                setQueueList(mapped)
+                setIsLive(true)
             } catch {
-                // Tetap gunakan fallback data jika backend belum ada antrean
+                if (isMounted) setQueueList([])
             }
         }
 

@@ -29,8 +29,8 @@ export default function CustomerPortal({
   const [isSlotModalOpen, setIsSlotModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
-  const [reviewTicketInfo] = useState({ code: 'A-014', service: 'Haircut Signature' });
-  const [selectedTicketCode, setSelectedTicketCode] = useState('A-05');
+  const [reviewTicketInfo] = useState({ code: '-', service: '-' });
+  const [selectedTicket, setSelectedTicket] = useState<any>(null);
   const [preselectedTreatment, setPreselectedTreatment] = useState<string | null>(null);
 
   const { user: activeUser, logout } = useAuth();
@@ -52,13 +52,13 @@ export default function CustomerPortal({
     }
   };
 
-  const handleOpenTicket = (code) => {
-    setSelectedTicketCode(code || 'A-05');
+  const handleOpenTicket = (ticket: any) => {
+    setSelectedTicket(ticket || null);
     setIsTicketModalOpen(true);
   };
 
-  const handleBookingSuccess = () => {
-    setSelectedTicketCode('A-05');
+  const handleBookingSuccess = (bookingData: any) => {
+    setSelectedTicket(bookingData || null);
     setActiveTab('tiket-saya');
     setIsTicketModalOpen(true);
   };
@@ -159,8 +159,11 @@ export default function CustomerPortal({
         <div key={activeTab} className="w-full max-w-full min-w-0 flex-1 flex flex-col animate-fadeSlide">
           {activeTab === 'antrean' && (
             <CustomerAntreanView
-              onOpenTicket={() => handleOpenTicket('A-05')}
-              onCancelTicket={() => setIsCancelModalOpen(true)}
+              onOpenTicket={handleOpenTicket}
+              onCancelTicket={(ticket) => {
+                setSelectedTicket(ticket);
+                setIsCancelModalOpen(true);
+              }}
             />
           )}
           {activeTab === 'booking' && (
@@ -182,13 +185,14 @@ export default function CustomerPortal({
           )}
           {activeTab === 'riwayat' && (
             <CustomerRiwayatView
-              onOpenTicket={(code) => handleOpenTicket(code || 'A-014')}
+              onOpenTicket={handleOpenTicket}
             />
           )}
           {activeTab === 'tiket-saya' && (
             <CustomerTiketSayaView
-              onCancelTicket={() => {
-                setSelectedTicketCode('A-05');
+              onNavigateToBooking={() => handleTabChange('booking')}
+              onCancelTicket={(ticket) => {
+                setSelectedTicket(ticket);
                 setIsCancelModalOpen(true);
               }}
             />
@@ -275,13 +279,13 @@ export default function CustomerPortal({
         isOpen={isTicketModalOpen}
         onClose={() => setIsTicketModalOpen(false)}
         ticketData={{
-          token: selectedTicketCode,
+          token: selectedTicket?.nomor || '-',
           nama: userName,
-          tanggal: 'Rabu, 26 Okt 2026',
-          waktu: '10.15 WIB (Sesi 03)',
-          layanan: 'Haircut Signature',
-          total: 'Rp 45.000',
-          status: 'TERKONFIRMASI',
+          tanggal: selectedTicket?.tanggal || selectedTicket?.waktu || '-',
+          waktu: selectedTicket?.jam_mulai ? `${selectedTicket.jam_mulai}${selectedTicket.jam_selesai ? ` - ${selectedTicket.jam_selesai}` : ''} WIB` : '-',
+          layanan: selectedTicket?.treatment || '-',
+          total: selectedTicket?.nominal || selectedTicket?.harga ? `Rp ${Number(selectedTicket.nominal || selectedTicket.harga).toLocaleString('id-ID')}` : '-',
+          status: selectedTicket?.status || 'MENUNGGU',
         }}
       />
 
@@ -292,8 +296,8 @@ export default function CustomerPortal({
           setIsSlotModalOpen(false);
           handleTabChange('antrean');
         }}
-        slotTime="09.30 - 10.15 WIB"
-        slotDate="Kamis, 27 Oktober 2026"
+        slotTime="-"
+        slotDate="-"
       />
 
       <CancelBookingModal
@@ -302,8 +306,9 @@ export default function CustomerPortal({
         onConfirm={() => {
           handleTabChange('antrean');
         }}
-        ticketCode={selectedTicketCode}
-        ticketTime="10.15 WIB"
+        ticketId={selectedTicket?.id || ''}
+        ticketCode={selectedTicket?.nomor || '-'}
+        ticketTime={selectedTicket?.jam_mulai || '-'}
       />
 
       <ReviewModal

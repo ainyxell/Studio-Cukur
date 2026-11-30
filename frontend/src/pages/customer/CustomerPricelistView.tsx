@@ -1,20 +1,20 @@
 import { useState, useEffect } from 'react';
 import api from '../../services/api';
-import { kategori as defaultKategori } from '../../data/pricelist';
 
 interface CustomerPricelistViewProps {
   onNavigateToBooking?: (treatmentName?: string) => void;
 }
 
 export default function CustomerPricelistView({ onNavigateToBooking }: CustomerPricelistViewProps = {}) {
-  const [categories, setCategories] = useState(defaultKategori);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api.get('/treatments')
       .then((res) => {
-        const items = res.data?.data;
-        if (Array.isArray(items) && items.length > 0) {
-          const grouped = {};
+        const items = Array.isArray(res.data?.data) ? res.data.data : [];
+        if (items.length > 0) {
+          const grouped: Record<string, any[]> = {};
           items.forEach((item) => {
             const nameUpper = (item.nama_treatment || '').toUpperCase();
             let cat = 'OTHER SERVICES';
@@ -40,9 +40,12 @@ export default function CustomerPricelistView({ onNavigateToBooking }: CustomerP
             layanan: grouped[catName],
           }));
           setCategories(result);
+        } else {
+          setCategories([]);
         }
       })
-      .catch(() => { });
+      .catch(() => setCategories([]))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -69,6 +72,15 @@ export default function CustomerPricelistView({ onNavigateToBooking }: CustomerP
         </div>
 
         {/* 3 Metallic Columns Grid (Matching Screenshot) */}
+        {loading ? (
+          <div className="metallic-glass rounded-2xl p-8 text-center text-slate-300 text-sm bg-[#1c2432]/95 border border-white/20">
+            Memuat daftar layanan dari database...
+          </div>
+        ) : categories.length === 0 ? (
+          <div className="metallic-glass rounded-2xl p-8 text-center text-slate-300 text-sm bg-[#1c2432]/95 border border-white/20">
+            Belum ada layanan tersedia di database.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 items-stretch">
           {categories.map((k) => {
             const isScrollable = k.layanan.length > 2;
@@ -139,6 +151,7 @@ export default function CustomerPricelistView({ onNavigateToBooking }: CustomerP
               );
             })}
           </div>
+          )}
         </div>
       </div>
     );

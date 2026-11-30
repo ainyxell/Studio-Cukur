@@ -346,7 +346,7 @@ export default function RegisterPage({ onNavigate }) {
                         </div>
 
                         {/* Widget Cloudflare Turnstile Asli */}
-                        <div className="flex justify-center pt-1">
+                        <div className="w-full pt-1">
                             <Turnstile
                                 ref={turnstileRef}
                                 siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || ''}

@@ -3,17 +3,17 @@ import api from '../services/api'
 import Section from '../components/Section'
 import Reveal from '../components/Reveal'
 import LayananCard from '../components/LayananCard'
-import { kategori as defaultKategori } from '../data/pricelist'
 
 export default function PricelistSection() {
-    const [categories, setCategories] = useState(defaultKategori)
+    const [categories, setCategories] = useState<any[]>([])
+    const [loading, setLoading] = useState(true)
 
     useEffect(() => {
         api.get('/treatments')
             .then((res) => {
-                const items = res.data?.data
-                if (Array.isArray(items) && items.length > 0) {
-                    const grouped = {}
+                const items = Array.isArray(res.data?.data) ? res.data.data : []
+                if (items.length > 0) {
+                    const grouped: Record<string, any[]> = {}
                     items.forEach((item) => {
                         const nameUpper = (item.nama_treatment || '').toUpperCase()
                         let cat = 'OTHER SERVICES'
@@ -39,9 +39,12 @@ export default function PricelistSection() {
                         layanan: grouped[catName],
                     }))
                     setCategories(result)
+                } else {
+                    setCategories([])
                 }
             })
-            .catch(() => {})
+            .catch(() => setCategories([]))
+            .finally(() => setLoading(false))
     }, [])
 
     return (
@@ -64,6 +67,15 @@ export default function PricelistSection() {
                     </span>
                 </Reveal>
 
+                {loading ? (
+                    <div className="metallic-glass rounded-xl sm:rounded-2xl p-8 text-center text-slate-300 text-sm">
+                        Memuat daftar layanan dari database...
+                    </div>
+                ) : categories.length === 0 ? (
+                    <div className="metallic-glass rounded-xl sm:rounded-2xl p-8 text-center text-slate-300 text-sm">
+                        Belum ada layanan tersedia di database.
+                    </div>
+                ) : (
                 <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
                     {categories.map((k, i) => {
                         const isScrollable = k.layanan.length > 2; // Khusus PERM SERVICE (5 layanan)
@@ -101,6 +113,7 @@ export default function PricelistSection() {
                         );
                     })}
                 </div>
+                )}
 
                 {/* Baris Tombol Lihat Antrean (RATA KIRI) tanpa badge */}
                 <Reveal delay={150} className="pt-2">

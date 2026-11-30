@@ -1,32 +1,52 @@
 import { useState } from 'react';
+import api from '../../../services/api';
 
 export default function CancelBookingModal({
   isOpen,
   onClose,
   onConfirm,
-  ticketCode = 'A-05',
-  ticketTime = '10.15 WIB',
+  ticketId = '',
+  ticketCode = '-',
+  ticketTime = '-',
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm?: () => void;
+  ticketId?: string;
+  ticketCode?: string;
+  ticketTime?: string;
 }) {
   const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (!ticketId) {
+      setError('ID antrean tidak ditemukan.');
+      return;
+    }
     setIsProcessing(true);
-    setTimeout(() => {
+    setError('');
+    try {
+      await api.delete(`/queues/${ticketId}`);
       setIsProcessing(false);
       if (onConfirm) onConfirm();
       onClose();
-    }, 1000);
+    } catch (err: any) {
+      setIsProcessing(false);
+      setError(err.response?.data?.message || 'Gagal membatalkan antrean.');
+    }
   };
 
   const handleClose = () => {
     if (isProcessing) return;
+    setError('');
     setIsProcessing(false);
     onClose();
   };
 
-  const formattedTime = ticketTime.toLowerCase().includes('wib')
+  const formattedTime = ticketTime && ticketTime.toLowerCase().includes('wib')
     ? ticketTime
     : `${ticketTime} WIB`;
 
@@ -42,7 +62,6 @@ export default function CancelBookingModal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Close Button (X) */}
         <button
           type="button"
           onClick={handleClose}
@@ -52,50 +71,44 @@ export default function CancelBookingModal({
           <span className="material-symbols-outlined text-[20px]">close</span>
         </button>
 
-        {/* Warning Icon Badge (Soft & Muted) */}
         <div className="w-14 h-14 rounded-2xl bg-[#2b1f23] border border-[#a87f87]/40 flex items-center justify-center mb-4 text-[#d6a5ab] shadow-md">
           <span className="material-symbols-outlined text-[28px]">warning</span>
         </div>
 
-        {/* Main Headline */}
-        <h2 className="font-headline font-black text-lg sm:text-xl text-white uppercase tracking-tight">
-          BATALKAN BOOKING INI?
-        </h2>
-
-        {/* Subtitle Description */}
-        <p className="font-body text-xs sm:text-[13px] text-slate-300 mt-2.5 leading-relaxed max-w-[340px]">
-          Nomor antrean <strong className="text-white font-bold">{ticketCode}</strong> pada <strong className="text-white font-bold">{formattedTime}</strong> akan dialihkan ke pelanggan lain yang sedang menunggu.
+        <h3 className="font-headline font-black text-base sm:text-lg text-white uppercase tracking-wide">
+          BATALKAN ANTREAN?
+        </h3>
+        <p className="font-body text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+          Apakah Anda yakin ingin membatalkan antrean{' '}
+          <strong className="text-white">{ticketCode}</strong> pada pukul{' '}
+          <strong className="text-white">{formattedTime}</strong>? Slot waktu ini akan dilepaskan untuk pelanggan lain.
         </p>
 
-        {/* Inset Notice Box */}
-        <div className="w-full mt-4 bg-[#141b25] border border-white/10 rounded-xl p-3.5 text-left">
-          <p className="font-body text-[11px] sm:text-xs text-slate-300 leading-relaxed">
-            Slot yang dibatalkan tidak dapat dikembalikan. Anda perlu booking kembali untuk menjadwalkan ulang antrean.
-          </p>
-        </div>
+        {error && (
+          <div className="mt-3 w-full p-2.5 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs">
+            {error}
+          </div>
+        )}
 
-        {/* Action Buttons Row */}
-        <div className="w-full mt-6 grid grid-cols-2 gap-3 font-headline">
+        <div className="w-full grid grid-cols-2 gap-3 mt-6">
           <button
             type="button"
-            onClick={handleClose}
             disabled={isProcessing}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#232d3b] hover:bg-[#2f3d50] text-white text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50 cursor-pointer active:scale-95"
+            onClick={handleClose}
+            className="h-11 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-headline font-bold uppercase tracking-wider text-slate-200 transition-all cursor-pointer disabled:opacity-50"
           >
-            KEMBALI
+            TIDAK, KEMBALI
           </button>
           <button
             type="button"
-            onClick={handleConfirm}
             disabled={isProcessing}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#7a3e47] hover:bg-[#8f4954] border border-[#a8606a]/40 text-white text-xs font-bold uppercase tracking-wider transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-95"
+            onClick={handleConfirm}
+            className="h-11 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg transition-all cursor-pointer disabled:opacity-50"
           >
-            {isProcessing ? 'MEMBATALKAN...' : 'YA, BATALKAN'}
+            {isProcessing ? 'MEMPROSES...' : 'YA, BATALKAN'}
           </button>
         </div>
       </div>
     </div>
   );
 }
-
-export { CancelBookingModal };
