@@ -211,10 +211,6 @@ export const deleteAccount = async (req: Request, res: Response): Promise<void> 
          WHERE customer_id = $1 AND status IN ('Menunggu', 'Dipanggil')`,
         [id.data.id]
       );
-      const o = await c.query(
-        `UPDATE product_orders SET status = 'Batal' WHERE user_id = $1 AND status = 'Menunggu'`,
-        [id.data.id]
-      );
 
       // Matikan token reset password yang masih berlaku
       await c.query(
@@ -234,7 +230,7 @@ export const deleteAccount = async (req: Request, res: Response): Promise<void> 
          WHERE user_id = $1`,
         [id.data.id]
       );
-      return { antrean: q.rowCount ?? 0, pesanan: o.rowCount ?? 0 };
+      return { antrean: q.rowCount ?? 0 };
     });
 
     if (result === 'DILAYANI') {
@@ -244,7 +240,6 @@ export const deleteAccount = async (req: Request, res: Response): Promise<void> 
     res.json({
       message: 'Akun berhasil dihapus',
       antrean_dibatalkan: result.antrean,
-      pesanan_dibatalkan: result.pesanan,
     });
   } catch (err) {
     console.error(err);
@@ -254,48 +249,30 @@ export const deleteAccount = async (req: Request, res: Response): Promise<void> 
 
 const nomor = (n: number): string => `Q-${String(n).padStart(3, '0')}`;
 
-// Gabungan layanan (bookings) dan pembelian produk (product_orders) milik satu customer.
-// Kedua cabang UNION harus punya kolom yang sama, jadi kolom yang tidak relevan diisi NULL.
+// Riwayat layanan (bookings) milik satu customer.
 const TRANSACTIONS_SQL = `
-  SELECT t.jenis, t.id,
-         to_char(t.waktu, 'YYYY-MM-DD HH24:MI') AS waktu,
-         t.status, t.nominal, t.treatment, t.nomor_antrean, t.jam_mulai, t.jam_selesai, t.items
-  FROM (
-    SELECT 'layanan' AS jenis, b.booking_id AS id, (b.tanggal + b.jam_booking) AS waktu,
-           b.status, b.harga AS nominal,
-           tr.nama_treatment AS treatment, b.queue_number AS nomor_antrean,
-           to_char(fn_block_start(b.blok_awal), 'HH24:MI') AS jam_mulai,
-           to_char(fn_block_end(b.blok_awal + b.jumlah_blok - 1), 'HH24:MI') AS jam_selesai,
-           NULL::json AS items
-    FROM bookings b
-    JOIN treatments tr ON tr.treatment_id = b.treatment_id
-    WHERE b.customer_id = $1
-    UNION ALL
-    SELECT 'produk', o.order_id, o.created_at, o.status, o.total_harga,
-           NULL::varchar, NULL::int, NULL::text, NULL::text,
-           (SELECT json_agg(json_build_object('nama_barang', p.nama_barang, 'qty', i.qty,
-                                              'harga_satuan', i.harga_satuan, 'subtotal', i.subtotal)
-                            ORDER BY p.nama_barang)
-            FROM product_order_items i
-            JOIN products p ON p.product_id = i.product_id
-            WHERE i.order_id = o.order_id)
-    FROM product_orders o
-    WHERE o.user_id = $1
-  ) t
-  WHERE ($2::text = 'semua' OR t.jenis = $2::text) AND ($3::text IS NULL OR t.status = $3::text)
-  ORDER BY t.waktu DESC, t.id
+  SELECT 'layanan' AS jenis, b.booking_id AS id,
+         to_char((b.tanggal + b.jam_booking), 'YYYY-MM-DD HH24:MI') AS waktu,
+         b.status, b.harga AS nominal,
+         tr.nama_treatment AS treatment, b.queue_number AS nomor_antrean,
+         to_char(fn_block_start(b.blok_awal), 'HH24:MI') AS jam_mulai,
+         to_char(fn_block_end(b.blok_awal + b.jumlah_blok - 1), 'HH24:MI') AS jam_selesai
+  FROM bookings b
+  JOIN treatments tr ON tr.treatment_id = b.treatment_id
+  WHERE b.customer_id = $1
+    AND ($2::text = 'semua' OR $2::text = 'layanan')
+    AND ($3::text IS NULL OR b.status = $3::text)
+  ORDER BY (b.tanggal + b.jam_booking) DESC, b.booking_id
   LIMIT $4 OFFSET $5`;
 
-// Versi ringan untuk menghitung total (tanpa mengambil rincian barang)
+// Versi ringan untuk menghitung total
 const TRANSACTIONS_COUNT_SQL = `
-  SELECT COUNT(*) FROM (
-    SELECT 'layanan' AS jenis, b.status FROM bookings b WHERE b.customer_id = $1
-    UNION ALL
-    SELECT 'produk', o.status FROM product_orders o WHERE o.user_id = $1
-  ) t
-  WHERE ($2::text = 'semua' OR t.jenis = $2::text) AND ($3::text IS NULL OR t.status = $3::text)`;
+  SELECT COUNT(*) FROM bookings b
+  WHERE b.customer_id = $1
+    AND ($2::text = 'semua' OR $2::text = 'layanan')
+    AND ($3::text IS NULL OR b.status = $3::text)`;
 
-// GET /users/:id/transactions  (Customer, hanya dirinya sendiri) - riwayat layanan dan pembelian produk
+// GET /users/:id/transactions  (Customer, hanya dirinya sendiri) - riwayat layanan
 export const getTransactions = async (req: Request, res: Response): Promise<void> => {
   const id = idParamSchema.safeParse(req.params);
   if (!id.success) {
@@ -318,28 +295,17 @@ export const getTransactions = async (req: Request, res: Response): Promise<void
     const total = Number((await pool.query(TRANSACTIONS_COUNT_SQL, filter)).rows[0].count);
     const rows = (await pool.query(TRANSACTIONS_SQL, [...filter, limit, (page - 1) * limit])).rows;
 
-    const data = rows.map((r) =>
-      r.jenis === 'layanan'
-        ? {
-            jenis: r.jenis,
-            id: r.id,
-            waktu: r.waktu,
-            status: r.status,
-            nominal: r.nominal,
-            nomor: nomor(r.nomor_antrean),
-            treatment: r.treatment,
-            jam_mulai: r.jam_mulai,
-            jam_selesai: r.jam_selesai,
-          }
-        : {
-            jenis: r.jenis,
-            id: r.id,
-            waktu: r.waktu,
-            status: r.status,
-            nominal: r.nominal,
-            items: r.items ?? [],
-          }
-    );
+    const data = rows.map((r) => ({
+      jenis: r.jenis,
+      id: r.id,
+      waktu: r.waktu,
+      status: r.status,
+      nominal: r.nominal,
+      nomor: nomor(r.nomor_antrean),
+      treatment: r.treatment,
+      jam_mulai: r.jam_mulai,
+      jam_selesai: r.jam_selesai,
+    }));
 
     res.json({
       data,

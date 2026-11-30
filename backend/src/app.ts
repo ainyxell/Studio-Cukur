@@ -9,7 +9,6 @@ import authRoutes from './routes/authRoutes';
 import userRoutes from './routes/userRoutes';
 import adminRoutes from './routes/adminRoutes';
 import treatmentRoutes from './routes/treatmentRoutes';
-import productRoutes from './routes/productRoutes';
 import cookieParser from 'cookie-parser';
 import { originGuard } from './middleware/csrf';
 import rateLimit from 'express-rate-limit';
@@ -84,7 +83,6 @@ app.use('/api/v1/queues', queueRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/admins', adminRoutes);
 app.use('/api/v1/treatments', treatmentRoutes);
-app.use('/api/v1/products', productRoutes);
 
 // Dokumentasi API tidak ditampilkan di produksi (set ENABLE_DOCS=true kalau memang diperlukan)
 if (!isProd || process.env.ENABLE_DOCS === 'true') {

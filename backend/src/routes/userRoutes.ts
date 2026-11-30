@@ -118,7 +118,7 @@ router.patch('/:id/profile', requireRole('User', 'SuperAdmin'), updateProfile);
  * @openapi
  * /api/v1/users/{id}/transactions:
  *   get:
- *     summary: Riwayat transaksi sendiri, layanan dan pembelian produk (Customer)
+ *     summary: Riwayat transaksi layanan sendiri (Customer)
  *     description: >
  *       Hanya bisa diakses oleh pemilik akun. Diurutkan dari yang terbaru. Nominal adalah harga transaksi,
  *       tidak peduli statusnya (Batal tetap menampilkan harganya).
@@ -132,10 +132,10 @@ router.patch('/:id/profile', requireRole('User', 'SuperAdmin'), updateProfile);
  *         schema: { type: string, format: uuid }
  *       - in: query
  *         name: jenis
- *         schema: { type: string, enum: [semua, layanan, produk], default: semua }
+ *         schema: { type: string, enum: [semua, layanan], default: semua }
  *       - in: query
  *         name: status
- *         schema: { type: string, enum: [Menunggu, Dipanggil, Dilayani, Selesai, Dikonfirmasi, Batal] }
+ *         schema: { type: string, enum: [Menunggu, Dipanggil, Dilayani, Selesai, Batal] }
  *       - in: query
  *         name: page
  *         schema: { type: integer, default: 1 }
@@ -198,7 +198,7 @@ router.patch('/:id/status', requireRole('SuperAdmin'), setUserStatus);
  *     summary: Hapus akun sendiri (Customer)
  *     description: >
  *       Akun dinonaktifkan dan datanya dianonimkan, riwayat antrean dan transaksi tetap tersimpan.
- *       Antrean Menunggu atau Dipanggil dan pesanan produk Menunggu ikut dibatalkan. Ditolak (409)
+ *       Antrean Menunggu atau Dipanggil ikut dibatalkan. Ditolak (409)
  *       kalau ada antrean yang sedang Dilayani. Wajib mengirim password sebagai konfirmasi.
  *     tags: [Users]
  *     security:

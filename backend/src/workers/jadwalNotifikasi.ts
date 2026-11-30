@@ -40,19 +40,16 @@ async function buatRekapHarian(): Promise<void> {
   if ((sudah.rowCount ?? 0) > 0) return;
 
   const r = await pool.query(
-    `SELECT total_visitors, total_batal, total_pesanan, service_revenue, product_revenue, total_revenue
+    `SELECT total_visitors, total_batal, total_revenue
      FROM v_daily_recap
      WHERE tanggal = $1::date`,
     [k.kunci]
   );
-  const d = r.rows[0]; // kosong kalau hari ini tidak ada antrean maupun pesanan, semua angka jadi 0
+  const d = r.rows[0]; // kosong kalau hari ini tidak ada antrean, semua angka jadi 0
 
   const pesan = [
     `Rekap harian ${k.tampil}`,
     `Layanan selesai: ${angka(d?.total_visitors)}, batal: ${angka(d?.total_batal)}`,
-    `Pesanan produk dikonfirmasi: ${angka(d?.total_pesanan)}`,
-    `Pendapatan layanan: ${rupiah(angka(d?.service_revenue))}`,
-    `Pendapatan produk: ${rupiah(angka(d?.product_revenue))}`,
     `Total pendapatan: ${rupiah(angka(d?.total_revenue))}`,
   ].join('\n');
 
