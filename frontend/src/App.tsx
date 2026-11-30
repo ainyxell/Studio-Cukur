@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import api from './services/api';
 import Navbar from './components/Navbar';
 import HeroSection from './sections/HeroSection';
 import PricelistSection from './sections/PricelistSection';
@@ -16,16 +15,45 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import CustomerPortal from './pages/customer/CustomerPortal';
 // Halaman Admin Portal:
 import AdminPortal from './pages/admin/AdminPortal';
-import { getActiveUser, clearActiveUser } from './utils/authStorage';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import {
   getStudioQueueClosed,
   subscribeStudioQueueStatus,
 } from './utils/studioStorage';
 
-export default function App() {
-  // 'home' | 'login' | 'register' | 'forgot-password' | 'reset-password' | 'customer' | 'admin'
-  const [currentPage, setCurrentPage] = useState('home');
+function getInitialPage(): string {
+  const path = window.location.pathname;
+  if (path === '/reset-password') return 'reset-password';
+  if (path === '/login') return 'login';
+  if (path === '/register') return 'register';
+  if (path === '/forgot-password') return 'forgot-password';
+  if (path === '/admin') return 'admin';
+  if (path === '/customer') return 'customer';
+  return 'home';
+}
+
+function AppContent({
+  currentPage,
+  setCurrentPage,
+}: {
+  currentPage: string;
+  setCurrentPage: (page: string) => void;
+}) {
+  const { user, loading, logout } = useAuth();
   const [isQueueClosed, setIsQueueClosed] = useState(getStudioQueueClosed);
+
+  // Guard /admin dan /customer berdasarkan hasil GET /auth/me
+  useEffect(() => {
+    if (loading) return;
+    const role = String(user?.role || '').toLowerCase();
+    const isStaff = role === 'admin' || role === 'superadmin';
+
+    if (currentPage === 'admin' && (!user || !isStaff)) {
+      setCurrentPage(user ? 'customer' : 'login');
+    } else if (currentPage === 'customer' && !user) {
+      setCurrentPage('login');
+    }
+  }, [currentPage, user, loading, setCurrentPage]);
 
   // Monitor perubahan status penutupan studio secara real-time
   useEffect(() => {
@@ -51,7 +79,6 @@ export default function App() {
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      // Desktop mouse pointer or active stylus
       if (e.pointerType === 'mouse') {
         setCoordinates(e.clientX, e.clientY);
       }
@@ -75,13 +102,11 @@ export default function App() {
       lastActiveTime = Date.now();
     };
 
-    // Smooth animation loop: LERPs toward target and creates organic ambient metallic shimmer when idle on mobile
     let angle = 0;
     const updateMotion = () => {
       const now = Date.now();
       const isMobile = window.innerWidth < 768;
 
-      // When idle on mobile (no finger down for >1.2s), create a subtle ambient specular glint across aluminium
       if (isMobile && !isTouching && now - lastActiveTime > 1200) {
         angle += 0.012;
         const width = window.innerWidth;
@@ -90,7 +115,6 @@ export default function App() {
         targetY = height * 0.35 + Math.sin(angle * 2) * (height * 0.14);
       }
 
-      // Smooth lerp (0.2 factor) for silky organic response without jitter
       currentX += (targetX - currentX) * 0.2;
       currentY += (targetY - currentY) * 0.2;
 
@@ -138,10 +162,8 @@ export default function App() {
     const sections = ['beranda', 'pricelist', 'antrean', 'info'];
 
     const handleWheel = (e: WheelEvent) => {
-      // Hanya aktif khusus untuk Desktop
       if (window.innerWidth < 768) return;
 
-      // Izinkan scroll normal jika kursor berada di dalam elemen scrollable internal (seperti daftar perm atau tabel)
       const target = e.target as HTMLElement | null;
       if (target && target.closest('.overflow-y-auto, .custom-scrollbar')) {
         const scrollable = target.closest('.overflow-y-auto, .custom-scrollbar') as HTMLElement | null;
@@ -161,7 +183,6 @@ export default function App() {
         return;
       }
 
-      // Cari section mana yang paling dekat dengan pandangan viewport saat ini
       let currentIndex = 0;
       let minDistance = Infinity;
 
@@ -207,20 +228,8 @@ export default function App() {
     };
   }, [currentPage]);
 
-  const handleLogout = async () => {
-    try {
-      await api.post('/auth/logout');
-    } catch {
-      // Abaikan jika network error atau offline
-    }
-    clearActiveUser();
-    localStorage.removeItem('token');
-    setCurrentPage('home');
-  };
-
-  // Navigasi Satu Pintu: jika sudah login diarahkan ke portal sesuai rolenya, jika belum diarahkan ke login
+  // Navigasi Satu Pintu: berdasarkan sesi /auth/me
   const handlePortalEntry = () => {
-    const user = getActiveUser();
     if (user) {
       const role = String(user.role || '').toLowerCase();
       if (role === 'admin' || role === 'superadmin') {
@@ -234,19 +243,40 @@ export default function App() {
   };
 
   if (currentPage === 'admin') {
+    if (loading) {
+      return (
+        <div className="min-h-screen bg-[#161e29] flex items-center justify-center text-white text-sm">
+          Memeriksa sesi...
+        </div>
+      );
+    }
+    const role = String(user?.role || '').toLowerCase();
+    if (!user || (role !== 'admin' && role !== 'superadmin')) {
+      return null;
+    }
     return (
       <AdminPortal
         onNavigateHome={() => setCurrentPage('home')}
         onNavigateCustomer={() => setCurrentPage('customer')}
-        onLogout={handleLogout}
+        onLogout={logout}
       />
     );
   }
 
   if (currentPage === 'customer') {
+    if (loading) {
+      return (
+        <div className="min-h-screen bg-[#161e29] flex items-center justify-center text-white text-sm">
+          Memeriksa sesi...
+        </div>
+      );
+    }
+    if (!user) {
+      return null;
+    }
     return (
       <CustomerPortal
-        onLogout={handleLogout}
+        onLogout={logout}
         onNavigateHome={() => setCurrentPage('home')}
         onNavigateAdmin={() => setCurrentPage('admin')}
       />
@@ -270,7 +300,7 @@ export default function App() {
     <div className="homescreen-metallic-flow relative min-h-screen w-full flex flex-col">
       {/* Dynamic spotlight layer that follows mouse cursor */}
       <div className="cursor-spotlight-overlay" aria-hidden="true" />
-      <Navbar onLoginClick={handlePortalEntry} onLogout={handleLogout} />
+      <Navbar onLoginClick={handlePortalEntry} onLogout={logout} />
 
       {/* Operational Alert Banner: Antrean Ditutup Sementara */}
       {isQueueClosed && (
@@ -298,5 +328,15 @@ export default function App() {
         <AboutSection />
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  const [currentPage, setCurrentPage] = useState(getInitialPage);
+
+  return (
+    <AuthProvider onNavigate={setCurrentPage}>
+      <AppContent currentPage={currentPage} setCurrentPage={setCurrentPage} />
+    </AuthProvider>
   );
 }

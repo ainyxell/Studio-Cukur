@@ -1,6 +1,6 @@
 import api from '../services/api';
 import { useState, useRef } from 'react';
-import { saveRegisteredUser } from '../utils/authStorage';
+import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 
 export default function RegisterPage({ onNavigate }) {
     const [formData, setFormData] = useState({
@@ -13,12 +13,19 @@ export default function RegisterPage({ onNavigate }) {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
     const [error, setError] = useState('');
+    const [turnstileToken, setTurnstileToken] = useState('');
     const [loading, setLoading] = useState(false);
 
-    const phoneInputRef = useRef(null);
-    const emailInputRef = useRef(null);
-    const passwordInputRef = useRef(null);
-    const confirmPasswordInputRef = useRef(null);
+    const phoneInputRef = useRef<HTMLInputElement>(null);
+    const emailInputRef = useRef<HTMLInputElement>(null);
+    const passwordInputRef = useRef<HTMLInputElement>(null);
+    const confirmPasswordInputRef = useRef<HTMLInputElement>(null);
+    const turnstileRef = useRef<TurnstileInstance | null>(null);
+
+    const resetTurnstile = () => {
+        setTurnstileToken('');
+        turnstileRef.current?.reset();
+    };
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -72,33 +79,30 @@ export default function RegisterPage({ onNavigate }) {
             return;
         }
 
+        // 6. Cek verifikasi Turnstile
+        if (!turnstileToken) {
+            setError('Anda harus menyelesaikan verifikasi keamanan terlebih dahulu');
+            return;
+        }
+
         setLoading(true);
 
         try {
-            // Panggil API register backend dengan Axios
             const res = await api.post('/auth/register', {
                 full_name: formData.fullName.trim(),
                 email: formData.email.trim().toLowerCase(),
                 no_whatsapp: formData.phone.trim(),
                 password: formData.password,
                 confirmPassword: formData.confirmPassword,
-                turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX', // Token test resmi Cloudflare Turnstile yang diterima backend
-            });
-
-            // Simpan juga ke local storage sebagai backup sesi
-            saveRegisteredUser({
-                fullName: formData.fullName.trim(),
-                phone: formData.phone.trim(),
-                email: formData.email.trim().toLowerCase(),
-                password: formData.password,
-                role: 'User',
+                turnstileToken,
             });
 
             setLoading(false);
             alert(res.data?.message || 'Pendaftaran berhasil! Akun Anda telah terdaftar. Silakan login.');
             onNavigate('login');
-        } catch (err) {
+        } catch (err: any) {
             setLoading(false);
+            resetTurnstile();
             const msg = err.response?.data?.message || 'Pendaftaran gagal. Periksa koneksi Anda.';
             setError(msg);
         }
@@ -157,7 +161,7 @@ export default function RegisterPage({ onNavigate }) {
                     <div className="text-center mb-5 flex flex-col items-center">
                         <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/20 text-[10px] uppercase font-bold tracking-wider">
                             <span className="material-symbols-outlined text-[13px]">how_to_reg</span>
-                            <span>Sign In Akun Baru</span>
+                            <span>Daftar Akun Baru</span>
                         </div>
                         <h1 className="font-display font-black text-xl text-white tracking-tight uppercase">
                             STUDIO CUKUR
@@ -221,7 +225,7 @@ export default function RegisterPage({ onNavigate }) {
                                         if (e.key === 'Enter') {
                                             e.preventDefault();
                                             const isDigitsOnly = /^\d+$/.test(formData.phone.trim());
-                                            const isIndoFormat = /^08\d{8,11}$/.test(formData.phone.trim());
+                                            const isIndoFormat = /^(08|628)\d{8,11}$/.test(formData.phone.trim());
                                             if (!isDigitsOnly || !isIndoFormat) {
                                                 setError('Nomor telepon tidak valid');
                                                 return;
@@ -282,7 +286,7 @@ export default function RegisterPage({ onNavigate }) {
                                         if (e.key === 'Enter') {
                                             e.preventDefault();
                                             if (formData.password.length < 8) {
-                                                setError(' Password minimal 8 karakter');
+                                                setError('Password minimal 8 karakter');
                                                 return;
                                             }
                                             setError('');
@@ -341,11 +345,29 @@ export default function RegisterPage({ onNavigate }) {
                             </div>
                         </div>
 
+                        {/* Widget Cloudflare Turnstile Asli */}
+                        <div className="flex justify-center pt-1">
+                            <Turnstile
+                                ref={turnstileRef}
+                                siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || ''}
+                                onSuccess={(token) => {
+                                    setTurnstileToken(token);
+                                    if (error && error.includes('verifikasi')) setError('');
+                                }}
+                                onExpire={() => setTurnstileToken('')}
+                                onError={() => {
+                                    setTurnstileToken('');
+                                    setError('Verifikasi Turnstile gagal dimuat. Silakan muat ulang.');
+                                }}
+                                options={{ theme: 'dark', size: 'flexible' }}
+                            />
+                        </div>
+
                         {/* Tombol Submit */}
                         <button
                             type="submit"
                             disabled={loading}
-                            className="mt-2 w-full h-11 bg-white text-neutral-900 hover:bg-slate-100 rounded-lg font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+                            className="mt-2 w-full h-11 bg-white text-neutral-900 hover:bg-slate-100 rounded-lg font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60"
                         >
                             <span className="material-symbols-outlined text-[17px]">check_circle</span>
                             <span>{loading ? 'Memproses...' : 'DAFTAR'}</span>

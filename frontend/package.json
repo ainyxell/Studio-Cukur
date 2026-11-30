@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@marsidev/react-turnstile": "^1.6.3",
     "@tailwindcss/vite": "^4.3.5",
     "axios": "^1.21.1",
     "react": "^19.3.1",

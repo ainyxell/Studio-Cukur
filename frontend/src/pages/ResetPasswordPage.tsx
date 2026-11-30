@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import api from '../services/api';
 
 export default function ResetPasswordPage({ onNavigate }) {
+    const [token, setToken] = useState('');
+    const [tipe, setTipe] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showNew, setShowNew] = useState(false);
@@ -8,6 +11,25 @@ export default function ResetPasswordPage({ onNavigate }) {
     const [errorBanner, setErrorBanner] = useState('');
     const [success, setSuccess] = useState(false);
     const [loading, setLoading] = useState(false);
+
+    // Baca ?token=... dan &tipe=undangan dari URL, lalu bersihkan URL setelah dibaca
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const urlToken = params.get('token') || '';
+        const urlTipe = params.get('tipe') || '';
+        setToken(urlToken);
+        setTipe(urlTipe);
+
+        if (urlToken || urlTipe) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        if (!urlToken) {
+            setErrorBanner('Token tidak ditemukan. Silakan buka tautan resmi dari email Anda.');
+        }
+    }, []);
+
+    const isInvitation = tipe === 'undangan';
 
     // Indikator kekuatan sandi
     const getStrength = (pwd) => {
@@ -21,12 +43,22 @@ export default function ResetPasswordPage({ onNavigate }) {
 
     const strength = getStrength(newPassword);
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         setErrorBanner('');
 
+        if (!token) {
+            setErrorBanner('Token tidak valid atau sudah kadaluarsa.');
+            return;
+        }
+
         if (newPassword.length < 8) {
             setErrorBanner('Password minimal 8 karakter.');
+            return;
+        }
+
+        if (!/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+            setErrorBanner('Password harus mengandung kombinasi huruf dan angka.');
             return;
         }
 
@@ -36,13 +68,22 @@ export default function ResetPasswordPage({ onNavigate }) {
         }
 
         setLoading(true);
-        setTimeout(() => {
+        try {
+            await api.post('/auth/reset-password', {
+                token,
+                password: newPassword,
+                confirmPassword,
+            });
             setLoading(false);
             setSuccess(true);
             setTimeout(() => {
                 onNavigate('login');
             }, 1500);
-        }, 900);
+        } catch (err: any) {
+            setLoading(false);
+            const msg = err.response?.data?.message || 'Gagal memperbarui password. Token mungkin tidak valid atau sudah kedaluwarsa.';
+            setErrorBanner(msg);
+        }
     };
 
     return (
@@ -97,13 +138,17 @@ export default function ResetPasswordPage({ onNavigate }) {
                 <div className="w-full max-w-[390px] bg-[#161e29]/90 backdrop-blur-2xl rounded-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.2)] p-6 sm:p-7">
                     <div className="flex flex-col items-center text-center mb-5">
                         <div className="w-11 h-11 rounded-lg bg-[#25303d] flex items-center justify-center mb-2.5 shadow-inner">
-                            <span className="material-symbols-outlined text-white text-xl">lock_reset</span>
+                            <span className="material-symbols-outlined text-white text-xl">
+                                {isInvitation ? 'admin_panel_settings' : 'lock_reset'}
+                            </span>
                         </div>
                         <h1 className="font-display font-black text-xl tracking-tight text-white uppercase">
-                            STUDIO CUKUR
+                            {isInvitation ? 'AKTIVASI AKUN ADMIN' : 'STUDIO CUKUR'}
                         </h1>
                         <p className="text-[11px] text-slate-300 mt-0.5">
-                            Privat room hairmaker by emha.fahmifu.
+                            {isInvitation
+                                ? 'Buat password baru untuk mengaktifkan akun admin Anda.'
+                                : 'Privat room hairmaker by emha.fahmifu.'}
                         </p>
                     </div>
 
@@ -122,7 +167,11 @@ export default function ResetPasswordPage({ onNavigate }) {
                     {success && (
                         <div className="mb-4 p-3 rounded-lg border border-emerald-500/40 bg-emerald-950/80 flex items-center gap-2 text-emerald-300 text-xs animate-fadeIn">
                             <span className="material-symbols-outlined text-[18px]">check_circle</span>
-                            <span>Password berhasil diperbarui! Mengalihkan ke login...</span>
+                            <span>
+                                {isInvitation
+                                    ? 'Akun admin berhasil diaktifkan! Mengalihkan ke login...'
+                                    : 'Password berhasil diperbarui! Mengalihkan ke login...'}
+                            </span>
                         </div>
                     )}
 
@@ -200,11 +249,11 @@ export default function ResetPasswordPage({ onNavigate }) {
 
                         <button
                             type="submit"
-                            disabled={loading || success}
-                            className="mt-1 w-full h-11 bg-white hover:bg-slate-100 text-neutral-900 font-bold text-xs uppercase tracking-wider rounded-lg shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                            disabled={loading || success || !token}
+                            className="mt-1 w-full h-11 bg-white hover:bg-slate-100 text-neutral-900 font-bold text-xs uppercase tracking-wider rounded-lg shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                         >
                             <span className="material-symbols-outlined text-[17px]">check_circle</span>
-                            <span>{loading ? 'Menyimpan...' : 'SIMPAN PASSWORD BARU'}</span>
+                            <span>{loading ? 'Menyimpan...' : isInvitation ? 'AKTIFKAN AKUN' : 'SIMPAN PASSWORD BARU'}</span>
                         </button>
                     </form>
                 </div>

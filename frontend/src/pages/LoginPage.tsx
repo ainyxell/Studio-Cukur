@@ -1,30 +1,24 @@
 import api from '../services/api';
 import { useState, useRef } from 'react';
-import { findUserByEmail, setActiveUser } from '../utils/authStorage';
+import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
+import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage({ onNavigate }) {
+    const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [remember, setRemember] = useState(false);
     const [error, setError] = useState('');
-    const [isVerifying, setIsVerifying] = useState(false);
-    const [isVerified, setIsVerified] = useState(false);
+    const [turnstileToken, setTurnstileToken] = useState('');
     const [loading, setLoading] = useState(false);
 
-    const passwordInputRef = useRef(null);
+    const passwordInputRef = useRef<HTMLInputElement>(null);
+    const turnstileRef = useRef<TurnstileInstance | null>(null);
 
-    // Interaksi Centang Cloudflare Turnstile
-    const handleCloudflareClick = () => {
-        if (isVerified || isVerifying) return;
-        setIsVerifying(true);
-        setTimeout(() => {
-            setIsVerifying(false);
-            setIsVerified(true);
-            if (error && error.includes('verifikasi')) {
-                setError('');
-            }
-        }, 600);
+    const resetTurnstile = () => {
+        setTurnstileToken('');
+        turnstileRef.current?.reset();
     };
 
     const handleSubmit = async (e) => {
@@ -37,9 +31,9 @@ export default function LoginPage({ onNavigate }) {
             return;
         }
 
-        // 2. Jika Cloudflare Turnstile belum dicentang
-        if (!isVerified) {
-            setError('Anda harus mencentang verifikasi keamanan terlebih dahulu');
+        // 2. Jika Cloudflare Turnstile belum terverifikasi
+        if (!turnstileToken) {
+            setError('Anda harus menyelesaikan verifikasi keamanan terlebih dahulu');
             return;
         }
 
@@ -53,55 +47,30 @@ export default function LoginPage({ onNavigate }) {
         setLoading(true);
 
         try {
-            // Panggil API login backend lewat Axios
             const res = await api.post('/auth/login', {
                 email: email.trim().toLowerCase(),
                 password,
                 remember_me: remember,
+                turnstileToken,
             });
 
-            const { token, user } = res.data;
-            if (token) localStorage.setItem('token', token);
-            if (user) setActiveUser(user);
+            const { user } = res.data;
+            if (user) {
+                login(user);
+            }
 
             setLoading(false);
 
             const role = String(user?.role || '').toLowerCase();
             const isStaff = role === 'admin' || role === 'superadmin';
             if (isStaff) {
-                alert(`Login berhasil! Selamat datang Admin, ${user.full_name || email}`);
                 onNavigate('admin');
             } else {
-                alert(`Login berhasil! Selamat datang, ${user.full_name || email}`);
                 onNavigate('customer');
             }
-        } catch (err) {
-            // Jika backend offline atau tidak merespons, coba fallback ke demo data lokal
-            if (!err.response) {
-                const foundUser = findUserByEmail(email);
-                if (foundUser && foundUser.password === password) {
-                    setLoading(false);
-                    const role = String(foundUser.role || (foundUser.email.toLowerCase().includes('admin') ? 'Admin' : 'User')).toLowerCase();
-                    const isStaff = role === 'admin' || role === 'superadmin';
-                    const userObj = {
-                        fullName: foundUser.fullName,
-                        email: foundUser.email,
-                        phone: foundUser.phone,
-                        role: foundUser.role || (isStaff ? 'Admin' : 'User'),
-                    };
-                    setActiveUser(userObj);
-                    if (isStaff) {
-                        alert(`Login berhasil! Selamat datang Admin, ${foundUser.fullName}`);
-                        onNavigate('admin');
-                    } else {
-                        alert(`Login berhasil! Selamat datang, ${foundUser.fullName}`);
-                        onNavigate('customer');
-                    }
-                    return;
-                }
-            }
-
+        } catch (err: any) {
             setLoading(false);
+            resetTurnstile();
             const msg = err.response?.data?.message || 'Email atau password salah';
             setError(msg);
         }
@@ -267,46 +236,29 @@ export default function LoginPage({ onNavigate }) {
                             </label>
                         </div>
 
-                        {/* Widget Cloudflare Interaktif */}
-                        <div
-                            onClick={handleCloudflareClick}
-                            className={`w-full py-2.5 px-3.5 rounded-xl border transition-all cursor-pointer select-none flex items-center justify-between shadow-sm ${isVerified
-                                ? 'bg-[#121922] border-emerald-500/40'
-                                : 'bg-[#0f141c]/90 border-white/10 hover:border-white/25'
-                                }`}
-                        >
-                            <div className="flex items-center gap-3">
-                                <div
-                                    className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${isVerified
-                                        ? 'border-emerald-400 bg-emerald-500/20 text-emerald-400'
-                                        : 'border-white/30 bg-[#25303d] hover:border-blue-300'
-                                        }`}
-                                >
-                                    {isVerifying ? (
-                                        <span className="material-symbols-outlined text-blue-400 text-[14px] animate-spin">
-                                            progress_activity
-                                        </span>
-                                    ) : isVerified ? (
-                                        <span className="material-symbols-outlined text-emerald-400 text-[16px] font-bold">
-                                            check
-                                        </span>
-                                    ) : null}
-                                </div>
-                                <span className="text-xs text-slate-200 font-medium">
-                                    Verifikasi bahwa Anda adalah manusia
-                                </span>
-                            </div>
-                            <div className="flex flex-col items-end opacity-75">
-                                <span className="text-[10px] font-bold text-slate-200 tracking-wider uppercase">CLOUDFLARE</span>
-                                <span className="text-[9px] text-slate-400">Privasi • Syarat</span>
-                            </div>
+                        {/* Widget Cloudflare Turnstile Asli */}
+                        <div className="flex justify-center">
+                            <Turnstile
+                                ref={turnstileRef}
+                                siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || ''}
+                                onSuccess={(token) => {
+                                    setTurnstileToken(token);
+                                    if (error && error.includes('verifikasi')) setError('');
+                                }}
+                                onExpire={() => setTurnstileToken('')}
+                                onError={() => {
+                                    setTurnstileToken('');
+                                    setError('Verifikasi Turnstile gagal dimuat. Silakan muat ulang.');
+                                }}
+                                options={{ theme: 'dark', size: 'flexible' }}
+                            />
                         </div>
 
                         {/* Tombol Masuk */}
                         <button
                             type="submit"
                             disabled={loading}
-                            className="mt-1 w-full h-11 rounded-lg bg-white text-neutral-900 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg hover:bg-slate-100 active:scale-[0.98] transition-all cursor-pointer"
+                            className="mt-1 w-full h-11 rounded-lg bg-white text-neutral-900 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg hover:bg-slate-100 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
                         >
                             <span>{loading ? 'Memproses...' : 'MASUK'}</span>
                             <span className="material-symbols-outlined text-[17px]">arrow_forward</span>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getActiveUser } from '../utils/authStorage';
+import { useAuth } from '../context/AuthContext';
 
 const links = [
     { href: '#pricelist', label: 'Pricelist' },
@@ -8,7 +8,7 @@ const links = [
 ];
 
 export default function Navbar({ onLoginClick, onLogout }) {
-    const activeUser = getActiveUser();
+    const { user: activeUser } = useAuth();
     const displayName = activeUser?.fullName || activeUser?.full_name || (activeUser?.email ? activeUser.email.split('@')[0] : '');
     const shortName = displayName ? displayName.split(' ')[0] : 'Masuk / Daftar';
     const role = String(activeUser?.role || '').toLowerCase();

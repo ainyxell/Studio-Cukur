@@ -8,7 +8,7 @@ import TicketModal from './modals/TicketModal';
 import SlotUnavailableModal from './modals/SlotUnavailableModal';
 import CancelBookingModal from './modals/CancelBookingModal';
 import ReviewModal from './modals/ReviewModal';
-import { getActiveUser, clearActiveUser } from '../../utils/authStorage';
+import { useAuth } from '../../context/AuthContext';
 
 const NAV_TABS = [
   { id: 'antrean', label: 'ANTREAN' },
@@ -33,8 +33,8 @@ export default function CustomerPortal({
   const [selectedTicketCode, setSelectedTicketCode] = useState('A-05');
   const [preselectedTreatment, setPreselectedTreatment] = useState<string | null>(null);
 
-  const activeUser = getActiveUser();
-  const userName = activeUser?.fullName || 'Andre Bagus';
+  const { user: activeUser, logout } = useAuth();
+  const userName = activeUser?.fullName || 'Customer';
   const role = String(activeUser?.role || '').toLowerCase();
   const isAdmin = role === 'admin' || role === 'superadmin';
 
@@ -44,12 +44,11 @@ export default function CustomerPortal({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleLogout = () => {
-    clearActiveUser();
+  const handleLogout = async () => {
     if (onLogout) {
-      onLogout();
-    } else if (onNavigateHome) {
-      onNavigateHome();
+      await onLogout();
+    } else {
+      await logout();
     }
   };
 

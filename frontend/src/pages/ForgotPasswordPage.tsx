@@ -1,32 +1,51 @@
-import { useState } from 'react';
-import { findUserByEmail } from '../utils/authStorage';
+import { useState, useRef } from 'react';
+import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
+import api from '../services/api';
 
 export default function ForgotPasswordPage({ onNavigate }) {
     const [email, setEmail] = useState('');
     const [isSent, setIsSent] = useState(false);
     const [error, setError] = useState('');
+    const [turnstileToken, setTurnstileToken] = useState('');
     const [loading, setLoading] = useState(false);
 
-    const handleSubmit = (e) => {
+    const turnstileRef = useRef<TurnstileInstance | null>(null);
+
+    const resetTurnstile = () => {
+        setTurnstileToken('');
+        turnstileRef.current?.reset();
+    };
+
+    const handleSubmit = async (e) => {
         if (e) e.preventDefault();
         setError('');
 
-        // Cek format email dan keberadaan akun di database
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        const isEmailValid = email.trim() && emailRegex.test(email.trim());
-        const foundUser = isEmailValid ? findUserByEmail(email) : null;
+        if (!email.trim() || !emailRegex.test(email.trim())) {
+            setError('Format email tidak valid');
+            return;
+        }
 
-        // Jika email salah / tidak valid / belum terdaftar di database
-        if (!isEmailValid || !foundUser) {
-            setError('email tidak terdaftar');
+        if (!turnstileToken) {
+            setError('Anda harus menyelesaikan verifikasi keamanan terlebih dahulu');
             return;
         }
 
         setLoading(true);
-        setTimeout(() => {
+        try {
+            await api.post('/auth/forgot-password', {
+                email: email.trim().toLowerCase(),
+                turnstileToken,
+            });
             setLoading(false);
             setIsSent(true);
-        }, 600);
+            resetTurnstile();
+        } catch (err: any) {
+            setLoading(false);
+            resetTurnstile();
+            const msg = err.response?.data?.message || 'Gagal mengirim tautan reset password. Silakan coba lagi.';
+            setError(msg);
+        }
     };
 
     return (
@@ -145,10 +164,28 @@ export default function ForgotPasswordPage({ onNavigate }) {
                             </div>
                         </div>
 
+                        {/* Widget Cloudflare Turnstile Asli */}
+                        <div className="flex justify-center">
+                            <Turnstile
+                                ref={turnstileRef}
+                                siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || ''}
+                                onSuccess={(token) => {
+                                    setTurnstileToken(token);
+                                    if (error && error.includes('verifikasi')) setError('');
+                                }}
+                                onExpire={() => setTurnstileToken('')}
+                                onError={() => {
+                                    setTurnstileToken('');
+                                    setError('Verifikasi Turnstile gagal dimuat. Silakan muat ulang.');
+                                }}
+                                options={{ theme: 'dark', size: 'flexible' }}
+                            />
+                        </div>
+
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full h-11 bg-white hover:bg-slate-100 text-neutral-900 font-bold text-xs uppercase tracking-wider rounded-lg shadow-md active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                            className="w-full h-11 bg-white hover:bg-slate-100 text-neutral-900 font-bold text-xs uppercase tracking-wider rounded-lg shadow-md active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                         >
                             <span>{loading ? 'MEMPROSES...' : isSent ? 'KIRIM ULANG LINK' : 'RESET PASSWORD'}</span>
                             <span className="material-symbols-outlined text-[17px]">arrow_forward</span>

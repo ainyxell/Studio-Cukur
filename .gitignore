@@ -34,3 +34,11 @@ Thumbs.db
 # Logs
 logs/
 *.log
+
+.env
+backend/node_modules
+backend/.env
+database
+docker-compose.yml
+forserver.md
+cloudflare_tunnel_guide.md

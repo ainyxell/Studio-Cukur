@@ -1,23 +1,26 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: '/api/v1', // Menggunakan proxy Vite yang sudah kita buat
+    baseURL: import.meta.env.VITE_API_URL || '/api/v1',
     headers: {
         'Content-Type': 'application/json',
     },
+    withCredentials: true, // Kirim cookie httpOnly session otomatis
     timeout: 10000,
 });
 
-// Otomatis tempelkan Token JWT jika user sudah login
-api.interceptors.request.use(
-    (config) => {
-        const token = localStorage.getItem('token');
-        if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
+// Response interceptor: tangani 401 (sesi berakhir) secara global
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const url = error.config?.url || '';
+        const isAuthCheckOrLogin = url.includes('/auth/me') || url.includes('/auth/login');
+        if (error.response?.status === 401 && !isAuthCheckOrLogin) {
+            localStorage.removeItem('studio_cukur_active_user');
+            window.dispatchEvent(new CustomEvent('auth:unauthorized'));
         }
-        return config;
-    },
-    (error) => Promise.reject(error)
+        return Promise.reject(error);
+    }
 );
 
 export default api;
