@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 
 interface Treatment {
-  treatment_id: string;
+  id: string;
   nama_treatment: string;
   deskripsi: string;
   harga: number;
@@ -71,7 +71,7 @@ export default function AdminLayananProdukView() {
         durasi: Number(form.durasi),
       };
       if (editingItem) {
-        await api.patch(`/treatments/${editingItem.treatment_id}`, payload);
+        await api.patch(`/treatments/${editingItem.id}`, payload);
       } else {
         await api.post('/treatments', payload);
       }
@@ -87,7 +87,7 @@ export default function AdminLayananProdukView() {
   const handleToggleActive = async (item: Treatment) => {
     setError('');
     try {
-      await api.patch(`/treatments/${item.treatment_id}`, { is_active: !item.is_active });
+      await api.patch(`/treatments/${item.id}`, { is_active: !item.is_active });
       await fetchTreatments();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Gagal mengubah status layanan.');
@@ -143,7 +143,7 @@ export default function AdminLayananProdukView() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {treatments.map((t) => (
-                  <tr key={t.treatment_id} className="hover:bg-white/5">
+                  <tr key={t.id} className="hover:bg-white/5">
                     <td className="px-5 py-3.5">
                       <div className="font-bold text-white">{t.nama_treatment}</div>
                       <div className="text-[11px] text-slate-400">{t.deskripsi}</div>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../../services/api';
+import { kategoriLayanan, URUTAN_KATEGORI } from '../../lib/kategori';
 
 interface CustomerPricelistViewProps {
   onNavigateToBooking?: (treatmentName?: string) => void;
@@ -16,15 +17,7 @@ export default function CustomerPricelistView({ onNavigateToBooking }: CustomerP
         if (items.length > 0) {
           const grouped: Record<string, any[]> = {};
           items.forEach((item) => {
-            const nameUpper = (item.nama_treatment || '').toUpperCase();
-            let cat = 'OTHER SERVICES';
-            if (nameUpper.includes('KERATIN')) {
-              cat = 'KERATIN SERVICE';
-            } else if (nameUpper.includes('PERM')) {
-              cat = 'PERM SERVICE';
-            } else if (nameUpper.includes('HAIRCUT') || nameUpper.includes('POTONG') || nameUpper.includes('CUKUR')) {
-              cat = 'HAIRCUT';
-            }
+            const cat = kategoriLayanan(item.nama_treatment);
 
             if (!grouped[cat]) grouped[cat] = [];
             grouped[cat].push({
@@ -35,10 +28,12 @@ export default function CustomerPricelistView({ onNavigateToBooking }: CustomerP
             });
           });
 
-          const result = Object.keys(grouped).map((catName) => ({
-            nama: catName,
-            layanan: grouped[catName],
-          }));
+          const result = URUTAN_KATEGORI
+            .filter((catName) => grouped[catName]?.length > 0)
+            .map((catName) => ({
+              nama: catName,
+              layanan: grouped[catName],
+            }));
           setCategories(result);
         } else {
           setCategories([]);

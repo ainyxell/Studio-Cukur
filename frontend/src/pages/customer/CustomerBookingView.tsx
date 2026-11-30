@@ -1,8 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import api from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { kategoriLayanan, namaKategoriSingkat } from '../../lib/kategori';
 
 interface Treatment {
-  treatment_id: string;
+  id: string;
   nama_treatment: string;
   deskripsi: string;
   harga: number;
@@ -18,11 +20,20 @@ interface SlotItem {
   is_mine?: boolean;
 }
 
-function getNext7DaysWIB() {
+interface DateItem {
+  id: string;
+  day: string;
+  date: string;
+  month: string;
+  year: string;
+  badge?: string;
+}
+
+function getNext7DaysWIB(): DateItem[] {
   const days = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
   const months = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
   const now = new Date();
-  const list: { id: string; day: string; date: string; month: string; badge?: string }[] = [];
+  const list: DateItem[] = [];
   for (let i = 0; i < 7; i++) {
     const d = new Date(now.getTime() + i * 86400000);
     const yyyy = d.getFullYear();
@@ -33,10 +44,40 @@ function getNext7DaysWIB() {
       day: days[d.getDay()],
       date: dd,
       month: months[d.getMonth()],
+      year: String(yyyy),
       badge: i === 0 ? 'HARI INI' : undefined,
     });
   }
   return list;
+}
+
+const STATUS_LABEL: Record<SlotItem['status'], string> = {
+  tersedia: 'TERSEDIA',
+  terisi: 'PENUH',
+  terlewat: 'TERLEWAT',
+  ditutup: 'TUTUP',
+  belum_dibuka: 'BELUM DIBUKA',
+};
+
+function slotLabel(s: SlotItem): string {
+  if (s.is_mine) return 'SLOT ANDA';
+  return STATUS_LABEL[s.status] || String(s.status).toUpperCase();
+}
+
+function slotHint(s: SlotItem): string {
+  if (s.is_mine) return 'Jadwal milik Anda';
+  switch (s.status) {
+    case 'tersedia':
+      return 'Slot tersedia';
+    case 'terisi':
+      return 'Sudah dipesan';
+    case 'terlewat':
+      return 'Waktu sudah lewat';
+    case 'ditutup':
+      return 'Studio tutup';
+    default:
+      return 'Belum dibuka';
+  }
 }
 
 export default function CustomerBookingView({
@@ -48,6 +89,9 @@ export default function CustomerBookingView({
   onSlotFull?: () => void;
   onBookingSuccess?: (bookingData: any) => void;
 }) {
+  const { user } = useAuth();
+  const userName = user?.fullName || 'Pelanggan';
+
   const dates = useMemo(() => getNext7DaysWIB(), []);
   const [treatments, setTreatments] = useState<Treatment[]>([]);
   const [loadingTreatments, setLoadingTreatments] = useState(true);
@@ -55,25 +99,32 @@ export default function CustomerBookingView({
   const [selectedDate, setSelectedDate] = useState(dates[0].id);
 
   const [slots, setSlots] = useState<SlotItem[]>([]);
-  const [slotMeta, setSlotMeta] = useState<{ buka: boolean; alasan_tutup: string | null }>({ buka: true, alasan_tutup: null });
+  const [slotMeta, setSlotMeta] = useState<{
+    buka: boolean;
+    alasan_tutup: string | null;
+    jam_buka: string;
+    jam_tutup: string;
+  }>({ buka: true, alasan_tutup: null, jam_buka: '08:00', jam_tutup: '12:30' });
   const [loadingSlots, setLoadingSlots] = useState(true);
   const [selectedBlok, setSelectedBlok] = useState<number | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Ambil daftar treatment aktif dari database
+  // Ambil daftar treatment aktif dari database lalu terapkan layanan yang
+  // diklik "PILIH" dari halaman Pricelist (jika ada).
   useEffect(() => {
     api.get('/treatments')
       .then((res) => {
         const items: Treatment[] = Array.isArray(res.data?.data) ? res.data.data : [];
         setTreatments(items);
         if (items.length > 0) {
-          const matched = preselectedTreatment
-            ? items.find((t) => t.nama_treatment.toLowerCase() === preselectedTreatment.toLowerCase() && !t.perlu_konsultasi)
+          const query = (preselectedTreatment || '').toLowerCase().trim();
+          const matched = query
+            ? items.find((t) => t.nama_treatment.toLowerCase().trim() === query)
             : null;
           const firstBookable = matched || items.find((t) => !t.perlu_konsultasi) || items[0];
-          setSelectedTreatmentId(firstBookable.treatment_id);
+          setSelectedTreatmentId(firstBookable.id);
         }
       })
       .catch(() => setTreatments([]))
@@ -90,6 +141,8 @@ export default function CustomerBookingView({
         setSlotMeta({
           buka: Boolean(res.data?.buka),
           alasan_tutup: res.data?.alasan_tutup || null,
+          jam_buka: res.data?.jam_buka || '08:00',
+          jam_tutup: res.data?.jam_tutup || '12:30',
         });
         setSlots(Array.isArray(res.data?.data) ? res.data.data : []);
       })
@@ -100,8 +153,11 @@ export default function CustomerBookingView({
       .finally(() => setLoadingSlots(false));
   }, [selectedDate]);
 
-  const selectedTreatment = treatments.find((t) => t.treatment_id === selectedTreatmentId);
+  const selectedTreatment = treatments.find((t) => t.id === selectedTreatmentId);
   const selectedSlot = slots.find((s) => s.blok === selectedBlok);
+  const selectedDateObj = dates.find((d) => d.id === selectedDate) || dates[0];
+  const jamBukaTampil = (slotMeta.jam_buka || '08:00').replace(':', '.');
+  const jamTutupTampil = (slotMeta.jam_tutup || '12:30').replace(':', '.');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,17 +203,25 @@ export default function CustomerBookingView({
 
   return (
     <div className="w-full max-w-full min-w-0 bg-transparent flex-grow overflow-x-hidden">
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-6 pb-28 sm:pb-16">
-        <div className="pb-4 border-b border-black/10 space-y-1">
-          <span className="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-700 font-headline">
-            RESERVASI ONLINE
-          </span>
-          <h1 className="text-xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
-            BOOKING SCHEDULE
-          </h1>
-          <p className="font-body text-[11px] sm:text-sm font-medium text-slate-700">
-            Pilih layanan, tanggal, dan blok waktu yang tersedia langsung dari database studio.
-          </p>
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-8 pb-28 sm:pb-16 flex-1 flex flex-col min-w-0">
+        {/* Page Header Section */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-5 pb-3 sm:pb-4 border-b border-black/10">
+          <div className="space-y-1 sm:space-y-1.5">
+            <span className="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-700 font-headline">
+              RESERVASI JADWAL
+            </span>
+            <h1 className="text-xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
+              BOOKING TREATMENT
+            </h1>
+            <p className="font-body text-[11px] sm:text-sm font-medium text-slate-700 max-w-2xl leading-relaxed">
+              Pilih tanggal, menu potongan rambut, dan jam giliran Anda. Bebas antre, langsung dilayani di studio.
+            </p>
+          </div>
+
+          <div className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-[#18212c]/90 border border-white/15 px-2.5 py-1 sm:px-4 sm:py-1.5 text-[10px] sm:text-xs font-semibold tracking-wider text-white shadow-md backdrop-blur-sm">
+            <span className="material-symbols-outlined text-[#7b92ad] text-sm">schedule</span>
+            <span>Jam Operasional: <strong className="text-white font-bold">{jamBukaTampil} - {jamTutupTampil} WIB</strong></span>
+          </div>
         </div>
 
         {error && (
@@ -166,119 +230,208 @@ export default function CustomerBookingView({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Service & Date & Slots */}
-          <div className="lg:col-span-8 space-y-6">
-            {/* Step 1: Pilih Layanan */}
-            <div className="metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 space-y-4">
-              <h2 className="font-headline font-bold text-sm text-white uppercase tracking-wider">
-                1. Pilih Layanan
-              </h2>
-              {loadingTreatments ? (
-                <p className="text-xs text-slate-400">Memuat layanan dari database...</p>
-              ) : treatments.length === 0 ? (
-                <p className="text-xs text-slate-400">Belum ada layanan aktif di database.</p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {treatments.map((t) => {
-                    const isSelected = t.treatment_id === selectedTreatmentId;
-                    const disabled = Boolean(t.perlu_konsultasi);
-                    return (
-                      <button
-                        key={t.treatment_id}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => setSelectedTreatmentId(t.treatment_id)}
-                        className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
-                          disabled
-                            ? 'bg-[#141b25]/50 border-white/5 opacity-50 cursor-not-allowed'
-                            : isSelected
-                            ? 'bg-white text-neutral-900 border-white shadow-lg'
-                            : 'bg-[#141b25] text-white border-white/10 hover:border-white/30'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-headline font-bold text-xs sm:text-sm">{t.nama_treatment}</span>
-                          <span className="font-headline font-black text-xs shrink-0">
-                            Rp {Number(t.harga).toLocaleString('id-ID')}
-                          </span>
-                        </div>
-                        <p className={`text-[11px] mt-1 ${isSelected ? 'text-neutral-600' : 'text-slate-400'}`}>
-                          {t.durasi} menit {disabled ? '• Perlu konsultasi admin' : ''}
-                        </p>
-                      </button>
-                    );
-                  })}
+        {/* Main Two-Column Workflow Layout */}
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 items-start">
+          {/* LEFT WORKFLOW COLUMN */}
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 sm:gap-8">
+            {/* 1. PILIH TANGGAL KUNJUNGAN */}
+            <div className="flex flex-col gap-2.5 sm:gap-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 sm:gap-2.5">
+                  <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#18212c] border border-white/15 flex items-center justify-center text-[10px] sm:text-xs font-headline font-bold text-white shadow-sm">
+                    1
+                  </span>
+                  <h2 className="font-headline text-xs sm:text-base font-black text-neutral-900 tracking-wide uppercase">
+                    PILIH TANGGAL KUNJUNGAN
+                  </h2>
                 </div>
-              )}
-            </div>
+                <span className="font-label text-[10px] sm:text-xs text-slate-600 font-bold uppercase tracking-wider">
+                  {selectedDateObj.month} {selectedDateObj.year}
+                </span>
+              </div>
 
-            {/* Step 2: Pilih Tanggal */}
-            <div className="metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 space-y-4">
-              <h2 className="font-headline font-bold text-sm text-white uppercase tracking-wider">
-                2. Pilih Tanggal
-              </h2>
-              <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+              {/* Date Ribbon Picker */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 sm:grid-cols-4 xl:grid-cols-7">
                 {dates.map((d) => {
-                  const isSelected = d.id === selectedDate;
+                  const isSelected = selectedDate === d.id;
                   return (
                     <button
                       key={d.id}
                       type="button"
                       onClick={() => setSelectedDate(d.id)}
-                      className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-white text-neutral-900 border-white shadow-lg'
-                          : 'bg-[#141b25] text-white border-white/10 hover:border-white/30'
-                      }`}
+                      className={`group relative flex flex-col items-center justify-center p-2 sm:p-3.5 rounded-lg sm:rounded-2xl transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1 hover:scale-[1.03] active:scale-95 shadow-md ${isSelected
+                        ? 'bg-[#18212c] border-2 border-[#7b92ad] shadow-[0_12px_30px_rgba(0,0,0,0.35),0_0_20px_rgba(123,146,173,0.3)] text-white'
+                        : 'metallic-glass bg-[#1c2432]/95 border border-white/20 text-slate-300 hover:border-slate-300/40 hover:bg-[#1c2635] hover:text-white hover:shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.2)]'
+                        }`}
                     >
-                      <span className="block text-[9px] font-bold uppercase opacity-75">{d.day}</span>
-                      <span className="block font-headline font-black text-lg leading-tight">{d.date}</span>
-                      <span className="block text-[9px] font-bold uppercase opacity-75">{d.month}</span>
+                      {d.badge && (
+                        <span className="absolute -top-2.5 px-2 sm:px-2.5 py-0.5 rounded-full text-[8px] sm:text-[9px] font-label font-bold uppercase tracking-wider bg-[#7791ad] text-[#0f1722] shadow-sm">
+                          {d.badge}
+                        </span>
+                      )}
+                      <span className="font-label text-[9px] sm:text-[11px] font-bold tracking-wider text-slate-400 group-hover:text-[#9cb4cc]">{d.day}</span>
+                      <span className="font-headline text-xl sm:text-3xl font-black text-white tabular-nums my-0.5 transition-transform duration-300 ease-out group-hover:scale-105">
+                        {d.date}
+                      </span>
+                      <span className="font-label text-[8px] sm:text-[10px] text-slate-400 uppercase font-bold">{d.month}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Step 3: Pilih Blok Waktu */}
-            <div className="metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 space-y-4">
-              <h2 className="font-headline font-bold text-sm text-white uppercase tracking-wider">
-                3. Pilih Slot Waktu
-              </h2>
+            {/* 2. PILIH TREATMENT */}
+            <div className="flex flex-col gap-2.5 sm:gap-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 sm:gap-2.5">
+                  <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#18212c] border border-white/15 flex items-center justify-center text-[10px] sm:text-xs font-headline font-bold text-white shadow-sm">
+                    2
+                  </span>
+                  <h2 className="font-headline text-xs sm:text-base font-black text-neutral-900 tracking-wide uppercase">
+                    PILIH TREATMENT
+                  </h2>
+                </div>
+                <span className="font-label text-[10px] sm:text-xs text-slate-600 font-bold uppercase tracking-wider">HARGA</span>
+              </div>
+
+              {loadingTreatments ? (
+                <div className="metallic-glass rounded-xl sm:rounded-2xl p-4 text-xs text-slate-300">
+                  Memuat layanan dari database...
+                </div>
+              ) : treatments.length === 0 ? (
+                <div className="metallic-glass rounded-xl sm:rounded-2xl p-4 text-xs text-slate-300">
+                  Belum ada layanan aktif di database.
+                </div>
+              ) : (
+                <div className="max-h-[250px] sm:max-h-[350px] overflow-y-auto p-1.5 sm:p-2.5 pr-2 sm:pr-3 space-y-2 scroll-py-2 [scrollbar-width:thin] [scrollbar-color:rgba(123,146,173,0.5)_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-black/20 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
+                  {treatments.map((t) => {
+                    const isSelected = selectedTreatmentId === t.id;
+                    const perluKonsultasi = Boolean(t.perlu_konsultasi);
+                    return (
+                      <div
+                        key={t.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedTreatmentId(t.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedTreatmentId(t.id);
+                          }
+                        }}
+                        className={`group relative flex items-center justify-between p-2.5 sm:px-4 sm:py-3 rounded-lg sm:rounded-xl cursor-pointer transition-all duration-200 ease-out border shadow-md hover:scale-[1.01] active:scale-[0.99] ${isSelected
+                          ? 'bg-[#18212c] border-2 border-[#7b92ad] text-white shadow-[0_8px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(123,146,173,0.25)]'
+                          : 'metallic-glass bg-[#1c2432]/95 border border-white/20 text-slate-300 hover:border-slate-300/40 hover:bg-[#1c2635] hover:text-white hover:shadow-[0_8px_20px_rgba(0,0,0,0.35),0_0_12px_rgba(155,183,212,0.18)]'
+                          }`}
+                      >
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                          <div
+                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${isSelected ? 'border-[#7b92ad] bg-[#7b92ad]' : 'border-white/30 bg-transparent'
+                              }`}
+                          >
+                            {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-neutral-900" />}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                              <span className="text-[9px] sm:text-[10px] font-label font-bold text-slate-400 uppercase tracking-wider">
+                                {namaKategoriSingkat(kategoriLayanan(t.nama_treatment))}
+                              </span>
+                              <span className="text-slate-600 text-[10px] sm:text-xs">•</span>
+                              <span className="text-[9px] sm:text-[10px] font-label font-bold text-[#9cb4cc] uppercase tracking-wider">
+                                {t.durasi} MENIT
+                              </span>
+                              {perluKonsultasi && (
+                                <span className="rounded-full bg-amber-500/15 border border-amber-400/30 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-label font-bold text-amber-200 uppercase tracking-wider">
+                                  Perlu Konsultasi
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="font-headline font-bold text-xs sm:text-sm text-white group-hover:text-blue-100 transition-colors leading-snug truncate sm:whitespace-normal">
+                              {t.nama_treatment}
+                            </h3>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0 pl-2 sm:pl-3">
+                          <span className="font-headline font-black text-xs sm:text-base text-[#9cb4cc] tabular-nums block transition-transform duration-200 ease-out group-hover:scale-105 group-hover:text-blue-300">
+                            Rp {Number(t.harga).toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 3. PILIH BLOK WAKTU */}
+            <div className="flex flex-col gap-2.5 sm:gap-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 sm:gap-2.5">
+                  <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#18212c] border border-white/15 flex items-center justify-center text-[10px] sm:text-xs font-headline font-bold text-white shadow-sm">
+                    3
+                  </span>
+                  <h2 className="font-headline text-xs sm:text-base font-black text-neutral-900 tracking-wide uppercase">
+                    PILIH BLOK WAKTU PELAYANAN
+                  </h2>
+                </div>
+                <span className="font-label text-[10px] sm:text-xs text-slate-600 font-bold uppercase tracking-wider">
+                  Tutup {jamTutupTampil} WIB
+                </span>
+              </div>
+
               {loadingSlots ? (
-                <p className="text-xs text-slate-400">Memuat ketersediaan slot...</p>
+                <div className="metallic-glass rounded-xl sm:rounded-2xl p-4 text-xs text-slate-300">
+                  Memuat ketersediaan slot...
+                </div>
               ) : !slotMeta.buka ? (
-                <div className="p-4 rounded-xl bg-rose-950/50 border border-rose-500/30 text-rose-200 text-xs">
+                <div className="p-4 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-100 text-xs">
                   {slotMeta.alasan_tutup || 'Studio tutup pada tanggal ini.'}
                 </div>
               ) : slots.length === 0 ? (
-                <p className="text-xs text-slate-400">Tidak ada slot waktu tersedia untuk tanggal ini.</p>
+                <div className="metallic-glass rounded-xl sm:rounded-2xl p-4 text-xs text-slate-300">
+                  Tidak ada slot waktu tersedia untuk tanggal ini.
+                </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
                   {slots.map((s) => {
                     const available = s.status === 'tersedia';
-                    const isSelected = selectedBlok === s.blok;
+                    const isSelected = selectedBlok === s.blok && available;
+
                     return (
                       <button
                         key={s.blok}
                         type="button"
                         disabled={!available}
                         onClick={() => setSelectedBlok(s.blok)}
-                        className={`p-3 rounded-xl border text-left transition-all ${
-                          !available
-                            ? 'bg-[#141b25]/50 border-white/5 text-slate-500 cursor-not-allowed'
-                            : isSelected
-                            ? 'bg-white text-neutral-900 border-white shadow-lg cursor-pointer'
-                            : 'bg-[#141b25] text-white border-white/10 hover:border-white/30 cursor-pointer'
-                        }`}
+                        className={`group relative flex flex-col p-2 sm:p-3.5 rounded-lg sm:rounded-2xl text-left transition-all duration-300 ease-out backdrop-blur-md shadow-md border ${!available
+                          ? 'bg-[#181515]/90 border-red-500/30 opacity-75 cursor-not-allowed'
+                          : isSelected
+                            ? 'bg-[#18212c] border-2 border-[#7b92ad] text-white shadow-[0_12px_25px_rgba(0,0,0,0.35),0_0_20px_rgba(123,146,173,0.25)] cursor-pointer'
+                            : 'metallic-glass bg-[#1c2432]/95 border border-white/20 hover:border-slate-300/40 hover:bg-[#1a2332] text-white cursor-pointer hover:-translate-y-1 hover:scale-[1.03] active:scale-95 hover:shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.2)]'
+                          }`}
                       >
-                        <div className="font-headline font-bold text-xs">
+                        <div className="flex items-center justify-between mb-1 sm:mb-1.5">
+                          <span
+                            className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${!available ? 'bg-red-400' : isSelected ? 'bg-[#7b92ad] animate-ping' : 'bg-emerald-400'
+                              }`}
+                          />
+                          <span
+                            className={`text-[8px] sm:text-[9px] font-label font-bold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full ${!available
+                              ? 'bg-red-950 text-red-300 border border-red-800/40'
+                              : 'bg-[#50667f]/30 text-[#9cb4cc] border border-[#728aa6]/40'
+                              }`}
+                          >
+                            {slotLabel(s)}
+                          </span>
+                        </div>
+                        <span className="font-headline font-black text-[11px] sm:text-sm text-white tabular-nums my-0.5 transition-transform duration-300 ease-out group-hover:scale-105">
                           {s.jam_mulai} - {s.jam_selesai}
-                        </div>
-                        <div className={`text-[10px] uppercase mt-0.5 font-semibold ${isSelected ? 'text-neutral-600' : 'text-slate-400'}`}>
-                          {s.is_mine ? 'Slot Anda' : s.status}
-                        </div>
+                        </span>
+                        <span className="font-label text-[8px] sm:text-[10px] text-slate-300 truncate font-semibold">
+                          {slotHint(s)}
+                        </span>
                       </button>
                     );
                   })}
@@ -287,44 +440,102 @@ export default function CustomerBookingView({
             </div>
           </div>
 
-          {/* Right: Summary */}
-          <div className="lg:col-span-4">
-            <div className="metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/20 space-y-4 sticky top-24">
-              <h3 className="font-headline font-black text-sm text-white uppercase tracking-wider border-b border-white/10 pb-3">
-                Ringkasan Booking
-              </h3>
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-400">Layanan</span>
-                  <span className="text-white font-bold text-right">{selectedTreatment?.nama_treatment || '-'}</span>
+          {/* RIGHT COLUMN: STICKY BOOKING SUMMARY PANEL */}
+          <aside className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24">
+            <div className="metallic-glass relative overflow-hidden rounded-xl sm:rounded-2xl bg-[#1c2432]/95 p-3.5 sm:p-6 lg:p-7 text-white shadow-2xl border border-white/20 backdrop-blur-xl transition-all duration-300 ease-out hover:scale-[1.01] hover:-translate-y-1 hover:border-slate-300/40 hover:shadow-[0_24px_50px_rgba(0,0,0,0.45),0_0_24px_rgba(155,183,212,0.2)]">
+              <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#7b92ad] to-transparent" />
+
+              <div className="flex items-center justify-between pb-4 border-b border-white/15">
+                <div>
+                  <h2 className="font-headline font-black text-lg text-white tracking-wide uppercase">Ringkasan Booking</h2>
+                  <p className="font-body text-xs text-slate-300">Konfirmasi detail kunjungan Anda</p>
                 </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-400">Tanggal</span>
-                  <span className="text-white font-bold">{selectedDate}</span>
+              </div>
+
+              {/* Specs List */}
+              <div className="py-4 space-y-3.5 border-b border-white/10 text-xs">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-slate-400 uppercase font-label text-[10px] tracking-wider font-bold">
+                    Nama Pelanggan
+                  </span>
+                  <span className="font-headline font-bold text-white text-sm text-right truncate">{userName}</span>
                 </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-400">Waktu</span>
-                  <span className="text-white font-bold">
-                    {selectedSlot ? `${selectedSlot.jam_mulai} - ${selectedSlot.jam_selesai} WIB` : '-'}
+
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-slate-400 uppercase font-label text-[10px] tracking-wider font-bold">
+                    Tanggal
+                  </span>
+                  <span className="font-headline font-semibold text-white text-right">
+                    {selectedDateObj.day}, {selectedDateObj.date} {selectedDateObj.month} {selectedDateObj.year}
                   </span>
                 </div>
-                <div className="flex justify-between gap-2 pt-2 border-t border-white/10">
-                  <span className="text-slate-300 font-bold">Estimasi Biaya</span>
-                  <span className="text-white font-headline font-black text-base">
-                    {selectedTreatment ? `Rp ${Number(selectedTreatment.harga).toLocaleString('id-ID')}` : '-'}
+
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-slate-400 uppercase font-label text-[10px] tracking-wider font-bold">
+                    Sesi Slot Waktu
+                  </span>
+                  <span className="font-headline font-black text-[#9cb4cc] tabular-nums text-right">
+                    {selectedSlot ? `${selectedSlot.jam_mulai} - ${selectedSlot.jam_selesai} WIB` : 'Pilih Slot'}
+                  </span>
+                </div>
+
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-slate-400 uppercase font-label text-[10px] tracking-wider font-bold">
+                    Layanan
+                  </span>
+                  <span className="font-headline font-semibold text-white text-right max-w-[180px] truncate">
+                    {selectedTreatment?.nama_treatment || '-'}
+                  </span>
+                </div>
+
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-slate-400 uppercase font-label text-[10px] tracking-wider font-bold">
+                    Durasi
+                  </span>
+                  <span className="font-headline text-white font-medium">
+                    {selectedTreatment ? `${selectedTreatment.durasi} Menit` : '-'}
                   </span>
                 </div>
               </div>
 
+              {selectedTreatment?.perlu_konsultasi && (
+                <p className="mt-4 text-[11px] leading-relaxed text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-lg p-2.5">
+                  Layanan ini membutuhkan lebih dari satu blok waktu. Hubungi admin studio untuk pemesanan.
+                </p>
+              )}
+
+              {/* Price Calculation */}
+              <div className="pt-4 pb-6 space-y-2">
+                <div className="flex justify-between items-baseline gap-2">
+                  <span className="font-headline font-bold text-xs uppercase tracking-wider text-slate-300">
+                    TOTAL PEMBAYARAN
+                  </span>
+                  <span className="font-headline font-black text-2xl text-[#9cb4cc] tabular-nums">
+                    {selectedTreatment ? `Rp ${Number(selectedTreatment.harga).toLocaleString('id-ID')}` : '-'}
+                  </span>
+                </div>
+                <p className="font-body text-[10px] text-slate-400 italic pt-1">
+                  * Pembayaran langsung di kasir studio via Cash atau QRIS.
+                </p>
+              </div>
+
+              {/* CTA Submit Button */}
               <button
                 type="submit"
-                disabled={submitting || !selectedBlok || !selectedTreatmentId}
-                className="w-full h-11 rounded-xl bg-white hover:bg-slate-100 text-neutral-900 font-headline font-black text-xs uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
+                disabled={submitting || !selectedBlok || !selectedTreatmentId || Boolean(selectedTreatment?.perlu_konsultasi)}
+                className="w-full py-3.5 px-4 rounded-xl font-headline font-black text-xs uppercase tracking-wider text-neutral-900 bg-white hover:bg-slate-100 hover:shadow-[0_8px_25px_rgba(255,255,255,0.35)] hover:scale-[1.03] active:scale-[0.98] transition-all duration-300 ease-out shadow-xl flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:hover:scale-100"
               >
-                {submitting ? 'MEMPROSES...' : 'KONFIRMASI BOOKING'}
+                {submitting ? (
+                  'Memproses Reservasi...'
+                ) : (
+                  <>
+                    <span>Konfirmasi Tiket Booking</span>
+                    <span className="material-symbols-outlined text-sm font-bold">arrow_forward</span>
+                  </>
+                )}
               </button>
             </div>
-          </div>
+          </aside>
         </form>
       </div>
     </div>

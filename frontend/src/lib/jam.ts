@@ -15,3 +15,11 @@ export function cekBuka(sekarang: Date = new Date()): boolean {
     );
 }
 
+// Tanggal hari ini dalam format YYYY-MM-DD (mengikuti zona waktu perangkat)
+export function tanggalHariIni(sekarang: Date = new Date()): string {
+    const yyyy = sekarang.getFullYear();
+    const mm = String(sekarang.getMonth() + 1).padStart(2, '0');
+    const dd = String(sekarang.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+

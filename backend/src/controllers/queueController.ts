@@ -12,12 +12,19 @@ const META_SQL = `
   SELECT d.tanggal::text AS tanggal,
          EXTRACT(ISODOW FROM d.tanggal)::int AS isodow,
          fn_is_bookable_date(d.tanggal) AS buka,
+         (fn_is_bookable_date(d.tanggal) AND (
+            d.tanggal <> now_wib()::date
+            OR (now_wib()::time >= s.jam_buka AND now_wib()::time < s.jam_tutup)
+         )) AS buka_sekarang,
          COALESCE(
            (SELECT t.keterangan FROM tanggal_tutup t WHERE t.tanggal = d.tanggal),
            CASE WHEN s.status = 'Tutup' THEN 'Penerimaan antrean sedang ditutup'
                 WHEN NOT (EXTRACT(ISODOW FROM d.tanggal)::int::text
                           = ANY (string_to_array(replace(s.hari_operasional, ' ', ''), ',')))
-                THEN 'Bukan hari operasional' END
+                THEN 'Bukan hari operasional'
+                WHEN d.tanggal = now_wib()::date
+                     AND (now_wib()::time < s.jam_buka OR now_wib()::time >= s.jam_tutup)
+                THEN 'Di luar jam operasional' END
          ) AS alasan_tutup,
          to_char(s.jam_buka, 'HH24:MI') AS jam_buka,
          to_char(s.jam_tutup, 'HH24:MI') AS jam_tutup,
@@ -54,6 +61,7 @@ export const getSlots = async (req: Request, res: Response): Promise<void> => {
       tanggal: meta.tanggal,
       hari: HARI[meta.isodow],
       buka: meta.buka,
+      buka_sekarang: meta.buka_sekarang,
       alasan_tutup: meta.alasan_tutup,
       jam_buka: meta.jam_buka,
       jam_tutup: meta.jam_tutup,
@@ -121,6 +129,7 @@ export const getLive = async (req: Request, res: Response): Promise<void> => {
       tanggal: meta.tanggal,
       hari: HARI[meta.isodow],
       buka: meta.buka,
+      buka_sekarang: meta.buka_sekarang,
       alasan_tutup: meta.alasan_tutup,
       jam_buka: meta.jam_buka,
       jam_tutup: meta.jam_tutup,

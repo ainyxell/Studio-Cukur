@@ -20,28 +20,36 @@ export default function HeroSection() {
     }, [])
 
     useEffect(() => {
-        api.get('/queues/live')
-            .then((res) => {
-                if (typeof res.data?.buka === 'boolean') {
-                    setBuka(res.data.buka)
-                }
-                const items = Array.isArray(res.data?.data) ? res.data.data : []
-                const active = items.find((a) => String(a.status).toLowerCase() === 'dilayani')
-                const waiting = items.filter((a) => String(a.status).toLowerCase() === 'menunggu').length
-                if (active) {
-                    setSedangDilayani({
-                        token: active.nomor || `Q-${active.blok}`,
-                        layanan: active.treatment || 'Layanan Studio',
-                    })
-                } else {
+        const fetchLive = () => {
+            api.get('/queues/live')
+                .then((res) => {
+                    if (typeof res.data?.buka_sekarang === 'boolean') {
+                        setBuka(res.data.buka_sekarang)
+                    } else if (typeof res.data?.buka === 'boolean') {
+                        setBuka(res.data.buka)
+                    }
+                    const items = Array.isArray(res.data?.data) ? res.data.data : []
+                    const active = items.find((a) => String(a.status).toLowerCase() === 'dilayani')
+                    const waiting = items.filter((a) => String(a.status).toLowerCase() === 'menunggu').length
+                    if (active) {
+                        setSedangDilayani({
+                            token: active.nomor || `Q-${active.blok}`,
+                            layanan: active.treatment || 'Layanan Studio',
+                        })
+                    } else {
+                        setSedangDilayani(null)
+                    }
+                    setSisa(waiting)
+                })
+                .catch(() => {
                     setSedangDilayani(null)
-                }
-                setSisa(waiting)
-            })
-            .catch(() => {
-                setSedangDilayani(null)
-                setSisa(0)
-            })
+                    setSisa(0)
+                })
+        }
+
+        fetchLive()
+        const timer = setInterval(fetchLive, 60000)
+        return () => clearInterval(timer)
     }, [])
 
     return (

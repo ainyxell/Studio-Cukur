@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import AdminLiveAntreanView from './AdminLiveAntreanView';
 import AdminLayananProdukView from './AdminLayananProdukView';
 import AdminInventarisView from './AdminInventarisView';
 import AdminRekapOmsetView from './AdminRekapOmsetView';
 import AdminJadwalLiburView from './AdminJadwalLiburView';
+import api from '../../services/api';
+import { tanggalHariIni } from '../../lib/jam';
 
 const NAV_ITEMS = [
   { id: 'live-antrean', label: 'Live Antrean', icon: 'view_kanban' },
@@ -27,11 +29,50 @@ export default function AdminPortal({
   onLogout,
 }: AdminPortalProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [shopStatus, setShopStatus] = useState('BUKA'); // 'BUKA' | 'TUTUP'
+  const [shopOpen, setShopOpen] = useState<boolean | null>(null);
+  const [statusReason, setStatusReason] = useState<string | null>(null);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [statusError, setStatusError] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const toggleShopStatus = () => {
-    setShopStatus((prev) => (prev === 'BUKA' ? 'TUTUP' : 'BUKA'));
+  // Status buka/tutup studio diambil dari backend (hari operasional + jam + tanggal libur)
+  const loadShopStatus = useCallback(async () => {
+    try {
+      const res = await api.get('/queues/live');
+      const isOpen = typeof res.data?.buka_sekarang === 'boolean'
+        ? res.data.buka_sekarang
+        : Boolean(res.data?.buka);
+      setShopOpen(isOpen);
+      setStatusReason(isOpen ? null : res.data?.alasan_tutup || null);
+    } catch {
+      setShopOpen(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadShopStatus();
+    const timer = setInterval(loadShopStatus, 60000);
+    return () => clearInterval(timer);
+  }, [loadShopStatus]);
+
+  const toggleShopStatus = async () => {
+    if (shopOpen === null || statusBusy) return;
+    setStatusBusy(true);
+    setStatusError('');
+    try {
+      await api.post('/queues/operational', {
+        tanggal: tanggalHariIni(),
+        buka: !shopOpen,
+        ...(shopOpen
+          ? { jenis: 'Manual', keterangan: 'Ditutup sementara dari dashboard admin' }
+          : {}),
+      });
+      await loadShopStatus();
+    } catch (err: any) {
+      setStatusError(err.response?.data?.message || 'Gagal mengubah status studio.');
+    } finally {
+      setStatusBusy(false);
+    }
   };
 
   return (
@@ -92,31 +133,42 @@ export default function AdminPortal({
           {/* Status Bar with Interactive Glass Glow & Tactile Scale */}
           <div className="px-5 py-4">
             <div className="group/status flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#131922]/90 border border-white/10 shadow-inner transition-all duration-300 ease-out hover:scale-[1.02] hover:-translate-y-0.5 hover:border-[#a7c9f8]/40 hover:bg-[#18212d] hover:shadow-[0_10px_25px_rgba(0,0,0,0.35),0_0_15px_rgba(167,201,248,0.15)]">
-              <div className="flex items-center gap-2.5">
-                <span className="relative flex h-2.5 w-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="relative flex h-2.5 w-2.5 shrink-0">
                   <span
-                    className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${shopStatus === 'BUKA' ? 'bg-emerald-400' : 'bg-rose-400'
+                    className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${shopOpen ? 'bg-emerald-400' : 'bg-rose-400'
                       }`}
                   ></span>
                   <span
-                    className={`relative inline-flex rounded-full h-2.5 w-2.5 ${shopStatus === 'BUKA'
+                    className={`relative inline-flex rounded-full h-2.5 w-2.5 ${shopOpen
                       ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
                       : 'bg-rose-400 shadow-[0_0_8px_#f43f5e]'
                       }`}
                   ></span>
                 </span>
-                <span className="font-headline text-xs font-bold tracking-wider text-white">
-                  STATUS: {shopStatus}
-                </span>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-headline text-xs font-bold tracking-wider text-white">
+                    STATUS: {shopOpen === null ? '...' : shopOpen ? 'BUKA' : 'TUTUP'}
+                  </span>
+                  {shopOpen === false && statusReason && (
+                    <span className="text-[10px] text-slate-400 truncate" title={statusReason}>
+                      {statusReason}
+                    </span>
+                  )}
+                </div>
               </div>
               <button
                 type="button"
                 onClick={toggleShopStatus}
-                className="px-3 py-1 text-[10px] font-headline font-bold uppercase rounded-lg bg-white/10 text-slate-200 hover:bg-white hover:text-neutral-900 transition-all duration-200 cursor-pointer border border-white/10 hover:shadow-[0_0_10px_rgba(255,255,255,0.3)] hover:scale-105 active:scale-95"
+                disabled={shopOpen === null || statusBusy}
+                className="shrink-0 px-3 py-1 text-[10px] font-headline font-bold uppercase rounded-lg bg-white/10 text-slate-200 hover:bg-white hover:text-neutral-900 transition-all duration-200 cursor-pointer border border-white/10 hover:shadow-[0_0_10px_rgba(255,255,255,0.3)] hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white/10 disabled:hover:text-slate-200"
               >
-                Ubah
+                {statusBusy ? '...' : shopOpen ? 'Tutup' : 'Buka'}
               </button>
             </div>
+            {statusError && (
+              <p className="mt-2 px-2 text-[10px] font-medium text-rose-300">{statusError}</p>
+            )}
           </div>
 
           {/* Navigation Links with Glass Effect & Hover Glow */}

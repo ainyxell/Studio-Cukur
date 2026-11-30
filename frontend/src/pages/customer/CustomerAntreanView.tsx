@@ -22,7 +22,7 @@ export default function CustomerAntreanView({
     try {
       const res = await api.get('/queues/live');
       setMeta({
-        buka: Boolean(res.data?.buka),
+        buka: Boolean(res.data?.buka_sekarang ?? res.data?.buka),
         alasan_tutup: res.data?.alasan_tutup || null,
         jam_buka: res.data?.jam_buka,
         jam_tutup: res.data?.jam_tutup,

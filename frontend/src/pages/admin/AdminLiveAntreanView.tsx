@@ -49,15 +49,15 @@ export default function AdminLiveAntreanView() {
       setUnfinished(Array.isArray(unfinishedRes.data?.data) ? unfinishedRes.data.data : []);
       const treatList = Array.isArray(treatRes.data?.data) ? treatRes.data.data : [];
       setTreatments(treatList);
-      if (treatList.length > 0 && !manualForm.treatment_id) {
-        setManualForm((f) => ({ ...f, treatment_id: treatList[0].treatment_id }));
+      if (treatList.length > 0) {
+        setManualForm((f) => (f.treatment_id ? f : { ...f, treatment_id: treatList[0].id }));
       }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Gagal memuat antrean dari database.');
     } finally {
       setLoading(false);
     }
-  }, [manualForm.treatment_id]);
+  }, []);
 
   useEffect(() => {
     fetchAll();
@@ -382,7 +382,7 @@ export default function AdminLiveAntreanView() {
                   className="w-full h-10 px-3 rounded-lg bg-[#0f141c] border border-white/15 text-white"
                 >
                   {treatments.map((t) => (
-                    <option key={t.treatment_id} value={t.treatment_id}>
+                    <option key={t.id} value={t.id}>
                       {t.nama_treatment} ({t.durasi} mnt - Rp {Number(t.harga).toLocaleString('id-ID')})
                     </option>
                   ))}
