@@ -38,7 +38,7 @@ const allowedOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || 
   .filter(Boolean);
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: ['http://localhost:3000', 'https://agriflow.vercel.app'],
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
