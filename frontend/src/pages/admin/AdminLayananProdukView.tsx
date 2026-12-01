@@ -24,6 +24,9 @@ export default function AdminLayananProdukView() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const fetchTreatments = useCallback(async () => {
     setLoading(true);
@@ -93,6 +96,25 @@ export default function AdminLayananProdukView() {
       await fetchTreatments();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Gagal mengubah status layanan.');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!editingItem) return;
+    setDeleting(true);
+    setDeleteError('');
+    setSuccessMsg('');
+    try {
+      const res = await api.delete(`/treatments/${editingItem.id}`);
+      setShowDeleteConfirm(false);
+      setShowModal(false);
+      setEditingItem(null);
+      setSuccessMsg(res.data?.message || 'Layanan berhasil dihapus.');
+      await fetchTreatments();
+    } catch (err: any) {
+      setDeleteError(err.response?.data?.message || 'Gagal menghapus layanan.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -265,8 +287,69 @@ export default function AdminLayananProdukView() {
                 >
                   {submitting ? 'MENYIMPAN...' : 'SIMPAN'}
                 </button>
+                {editingItem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteError('');
+                      setShowDeleteConfirm(true);
+                    }}
+                    disabled={submitting}
+                    className="px-5 h-11 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-rose-200 border border-rose-500/35 font-headline font-black uppercase tracking-wider cursor-pointer transition-all disabled:opacity-50"
+                  >
+                    HAPUS
+                  </button>
+                )}
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showDeleteConfirm && editingItem && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeSlide">
+          <div className="w-full max-w-sm rounded-2xl bg-[#1c2432] border border-white/20 p-6 text-white space-y-4 shadow-2xl text-center">
+            <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center bg-rose-500/15 text-rose-300 border border-rose-500/35 shadow-lg">
+              <span className="material-symbols-outlined text-[26px]">delete_forever</span>
+            </div>
+
+            <div>
+              <h3 className="font-headline font-black text-base uppercase text-white">
+                Hapus Layanan?
+              </h3>
+              <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                Apakah Anda yakin ingin menghapus layanan{' '}
+                <strong className="text-white">{editingItem.nama_treatment}</strong>?
+              </p>
+            </div>
+
+            {deleteError && (
+              <div className="p-3 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs text-left">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setDeleteError('');
+                }}
+                disabled={deleting}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="px-5 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-500/40 font-headline font-black text-xs uppercase tracking-wider cursor-pointer transition-all disabled:opacity-50"
+              >
+                {deleting ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
           </div>
         </div>
       )}
