@@ -245,7 +245,7 @@ export default function LoginPage({ onNavigate }) {
                         <div className="w-full">
                             <Turnstile
                                 ref={turnstileRef}
-                                siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || ''}
+                                siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY || (import.meta.env.DEV ? '1x00000000000000000000AA' : '')}
                                 onSuccess={(token) => {
                                     setTurnstileToken(token);
                                     if (error && error.includes('verifikasi')) setError('');
