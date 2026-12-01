@@ -227,7 +227,26 @@ export const cancelQueue = async (req: Request, res: Response): Promise<void> =>
         id.data.id,
         user.id,
       ]);
-      return r.rows[0].result;
+      const status = r.rows[0].result as string;
+      if (status === 'SUCCESS') {
+        await c.query(
+          `INSERT INTO notifikasi (jenis, tujuan, isi_pesan, booking_id)
+           SELECT 'AntreanBatal', s.telegram_chat_id,
+                  'Antrean dibatalkan customer Q-' || lpad(b.queue_number::text, 3, '0')
+                    || ' (' || to_char(b.tanggal, 'DD-MM-YYYY')
+                    || ' ' || to_char(b.jam_booking, 'HH24:MI')
+                    || ') - ' || COALESCE(u.full_name, 'Customer')
+                    || ' (' || t.nama_treatment || ')',
+                  b.booking_id
+           FROM bookings b
+           JOIN treatments t ON t.treatment_id = b.treatment_id
+           LEFT JOIN users u ON u.user_id = b.customer_id
+           CROSS JOIN setting_operasional s
+           WHERE b.booking_id = $1::uuid AND s.setting_id = 1`,
+          [id.data.id]
+        );
+      }
+      return status;
     });
 
     if (result === 'SUCCESS') {
