@@ -147,7 +147,7 @@ export default function AdminLiveAntreanView() {
             className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 flex items-center gap-1.5"
           >
             <span className="material-symbols-outlined text-[16px]">add</span>
-            <span>Walk-In / Manual</span>
+            <span>Walk-In</span>
           </button>
         </div>
       </div>

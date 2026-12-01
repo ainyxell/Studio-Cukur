@@ -27,7 +27,7 @@ function getInitialPage(): string {
   if (path === '/login') return 'login';
   if (path === '/register') return 'register';
   if (path === '/forgot-password') return 'forgot-password';
-  if (path === '/admin') return 'admin';
+  if (path === '/admin' || path === '/superadmin') return 'admin';
   if (path === '/customer') return 'customer';
   return 'home';
 }

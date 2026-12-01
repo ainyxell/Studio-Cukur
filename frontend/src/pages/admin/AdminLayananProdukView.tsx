@@ -23,6 +23,7 @@ export default function AdminLayananProdukView() {
     durasi: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
 
   const fetchTreatments = useCallback(async () => {
     setLoading(true);
@@ -86,6 +87,7 @@ export default function AdminLayananProdukView() {
 
   const handleToggleActive = async (item: Treatment) => {
     setError('');
+    setSuccessMsg('');
     try {
       await api.patch(`/treatments/${item.id}`, { is_active: !item.is_active });
       await fetchTreatments();
@@ -114,6 +116,15 @@ export default function AdminLayananProdukView() {
           <span>Tambah Layanan</span>
         </button>
       </div>
+
+      {successMsg && (
+        <div className="p-3.5 rounded-xl bg-emerald-950/90 border border-emerald-500/40 text-emerald-200 text-xs flex items-center justify-between gap-3">
+          <span>{successMsg}</span>
+          <button type="button" onClick={() => setSuccessMsg('')} className="text-emerald-400 hover:text-white cursor-pointer">
+            <span className="material-symbols-outlined text-[16px]">close</span>
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="p-3.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs">
@@ -246,13 +257,15 @@ export default function AdminLayananProdukView() {
                   />
                 </div>
               </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full h-11 rounded-xl bg-white text-neutral-900 font-headline font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
-              >
-                {submitting ? 'MENYIMPAN...' : 'SIMPAN'}
-              </button>
+              <div className="flex items-center gap-3 pt-1">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex-1 h-11 rounded-xl bg-white hover:bg-slate-200 text-neutral-900 font-headline font-black uppercase tracking-wider cursor-pointer transition-all disabled:opacity-50"
+                >
+                  {submitting ? 'MENYIMPAN...' : 'SIMPAN'}
+                </button>
+              </div>
             </form>
           </div>
         </div>

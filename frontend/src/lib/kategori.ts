@@ -11,7 +11,6 @@ export const URUTAN_KATEGORI: KategoriLayanan[] = [
   'HAIRCUT',
   'KERATIN SERVICE',
   'PERM SERVICE',
-  'OTHER SERVICES',
 ];
 
 export function kategoriLayanan(nama: string): KategoriLayanan {

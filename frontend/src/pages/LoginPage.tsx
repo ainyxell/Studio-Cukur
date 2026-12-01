@@ -25,9 +25,9 @@ export default function LoginPage({ onNavigate }) {
         if (e) e.preventDefault();
         setError('');
 
-        // 1. Jika form baru diisi sebagian atau kosong
+        // 1. Jika form kosong
         if (!email.trim() || !password) {
-            setError('Email atau password salah');
+            setError('Silakan masukkan email dan password');
             return;
         }
 
@@ -37,10 +37,15 @@ export default function LoginPage({ onNavigate }) {
             return;
         }
 
-        // 3. Jika format email tidak valid atau password kurang dari 8 karakter
+        // 3. Jika format email tidak valid
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email.trim()) || password.length < 8) {
-            setError('Email atau password salah');
+        if (!emailRegex.test(email.trim())) {
+            setError('Format email tidak valid');
+            return;
+        }
+
+        if (password.length < 8) {
+            setError('Password minimal 8 karakter');
             return;
         }
 

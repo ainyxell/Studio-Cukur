@@ -4,10 +4,19 @@ import AdminLayananProdukView from './AdminLayananProdukView';
 import AdminInventarisView from './AdminInventarisView';
 import AdminRekapOmsetView from './AdminRekapOmsetView';
 import AdminJadwalLiburView from './AdminJadwalLiburView';
+import AdminKelolaView from './AdminKelolaView';
 import api from '../../services/api';
 import { tanggalHariIni } from '../../lib/jam';
+import { useAuth } from '../../context/AuthContext';
 
-const NAV_ITEMS = [
+interface NavItem {
+  id: string;
+  label: string;
+  icon: string;
+  badge?: string;
+}
+
+const BASE_NAV_ITEMS: NavItem[] = [
   { id: 'live-antrean', label: 'Live Antrean', icon: 'view_kanban' },
   { id: 'layanan-produk', label: 'Katalog Layanan', icon: 'content_cut' },
   { id: 'inventaris', label: 'Inventaris & Stok', icon: 'inventory_2' },
@@ -28,6 +37,16 @@ export default function AdminPortal({
   onNavigateCustomer,
   onLogout,
 }: AdminPortalProps) {
+  const { user } = useAuth();
+  const isSuperAdmin = String(user?.role || '').toLowerCase() === 'superadmin';
+
+  const navItems: NavItem[] = isSuperAdmin
+    ? [
+        ...BASE_NAV_ITEMS,
+        { id: 'kelola-admin', label: 'Kelola Admin', icon: 'manage_accounts', badge: 'SUPER' },
+      ]
+    : BASE_NAV_ITEMS;
+
   const [activeTab, setActiveTab] = useState(initialTab);
   const [shopOpen, setShopOpen] = useState<boolean | null>(null);
   const [statusReason, setStatusReason] = useState<string | null>(null);
@@ -116,8 +135,13 @@ export default function AdminPortal({
 
               <div className="flex flex-col">
                 <span className="font-headline font-black text-xs uppercase tracking-wider text-white group-hover:text-[#a7c9f8] transition-colors leading-tight">
-                  ADMIN DASHBOARD
+                  {isSuperAdmin ? 'SUPERADMIN DASHBOARD' : 'ADMIN DASHBOARD'}
                 </span>
+                {isSuperAdmin && (
+                  <span className="text-[9px] font-headline font-black uppercase tracking-widest text-amber-300">
+                    MASTER CONTROL
+                  </span>
+                )}
               </div>
             </button>
 
@@ -173,7 +197,7 @@ export default function AdminPortal({
 
           {/* Navigation Links with Glass Effect & Hover Glow */}
           <nav className="px-3.5 space-y-1.5">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
                 <button
@@ -197,11 +221,18 @@ export default function AdminPortal({
                     </span>
                     <span>{item.label}</span>
                   </div>
-                  {isActive ? (
-                    <span className="w-1.5 h-4 rounded-full bg-[#a7c9f8] shadow-[0_0_8px_#a7c9f8]"></span>
-                  ) : (
-                    <span className="w-1.5 h-1.5 rounded-full bg-transparent group-hover:bg-[#a7c9f8]/60 transition-colors"></span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {item.badge && !isActive && (
+                      <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                        {item.badge}
+                      </span>
+                    )}
+                    {isActive ? (
+                      <span className="w-1.5 h-4 rounded-full bg-[#a7c9f8] shadow-[0_0_8px_#a7c9f8]"></span>
+                    ) : (
+                      <span className="w-1.5 h-1.5 rounded-full bg-transparent group-hover:bg-[#a7c9f8]/60 transition-colors"></span>
+                    )}
+                  </div>
                 </button>
               );
             })}
@@ -248,22 +279,40 @@ export default function AdminPortal({
                 <span className="material-symbols-outlined text-[20px]">menu</span>
               </button>
               <span className="font-headline font-black text-xs sm:text-sm tracking-wider uppercase text-white">
-                STUDIO CUKUR - ADMIN CONSOLE
+                {isSuperAdmin ? 'STUDIO CUKUR - SUPERADMIN CONSOLE' : 'STUDIO CUKUR - ADMIN CONSOLE'}
               </span>
             </div>
 
             <div className="flex items-center gap-4">
               <div className="group/user flex items-center gap-3 p-1.5 rounded-2xl hover:bg-white/5 transition-all duration-200 cursor-default">
-                <div className="w-9 h-9 rounded-xl bg-[#232d3b] border border-white/15 flex items-center justify-center text-white shadow-sm transition-all duration-300 ease-out group-hover/user:scale-110 group-hover/user:border-[#a7c9f8]/50 group-hover/user:shadow-[0_0_12px_rgba(167,201,248,0.25)]">
-                  <span className="material-symbols-outlined text-[18px] text-[#9cb4cc]">person</span>
+                <div
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center text-white shadow-sm transition-all duration-300 ease-out group-hover/user:scale-110 ${
+                    isSuperAdmin
+                      ? 'bg-amber-500/20 border-amber-400/40 shadow-[0_0_12px_rgba(251,191,36,0.25)]'
+                      : 'bg-[#232d3b] border-white/15'
+                  }`}
+                >
+                  <span
+                    className={`material-symbols-outlined text-[18px] ${
+                      isSuperAdmin ? 'text-amber-300' : 'text-[#9cb4cc]'
+                    }`}
+                  >
+                    {isSuperAdmin ? 'shield_person' : 'person'}
+                  </span>
                 </div>
                 <div className="hidden sm:flex flex-col text-left leading-tight">
                   <span className="font-headline text-xs font-bold text-white">
-                    Mas Fahmi
+                    {user?.fullName || user?.full_name || (isSuperAdmin ? 'Super Admin' : 'Mas Fahmi')}
                   </span>
-                  <span className="font-headline text-[10px] uppercase tracking-wider text-[#9cb4cc] font-bold">
-                    ADMIN
-                  </span>
+                  {isSuperAdmin ? (
+                    <span className="font-headline text-[9px] uppercase tracking-wider text-amber-300 font-black">
+                      SUPERADMIN
+                    </span>
+                  ) : (
+                    <span className="font-headline text-[10px] uppercase tracking-wider text-[#9cb4cc] font-bold">
+                      ADMIN
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -271,13 +320,14 @@ export default function AdminPortal({
         </header>
 
         {/* Dynamic Main Body with Smooth Fade-Slide Transition */}
-        <main className="relative pt-20 flex-1 flex flex-col">
-          <div key={activeTab} className="w-full flex-1 flex flex-col animate-fadeSlide">
+        <main className="relative pt-20 flex-1 flex flex-col min-w-0">
+          <div key={activeTab} className="w-full max-w-7xl mx-auto flex-1 flex flex-col animate-fadeSlide px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-8">
             {activeTab === 'live-antrean' && <AdminLiveAntreanView />}
             {activeTab === 'layanan-produk' && <AdminLayananProdukView />}
             {activeTab === 'inventaris' && <AdminInventarisView />}
             {activeTab === 'rekap-omset' && <AdminRekapOmsetView />}
             {activeTab === 'jadwal-libur' && <AdminJadwalLiburView />}
+            {activeTab === 'kelola-admin' && isSuperAdmin && <AdminKelolaView />}
           </div>
         </main>
       </div>
