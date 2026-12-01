@@ -3,45 +3,49 @@ import api from '../services/api'
 import Section from '../components/Section'
 import Reveal from '../components/Reveal'
 import LayananCard from '../components/LayananCard'
-import { kategori as masterKategori } from '../data/pricelist'
+import { kategoriLayanan, URUTAN_KATEGORI } from '../lib/kategori'
 
 export default function PricelistSection() {
-    const [categories, setCategories] = useState(masterKategori)
-    const [loading, setLoading] = useState(false)
+    const [categories, setCategories] = useState<any[]>([])
+    const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        // Sinkronisasi harga terbaru dari database jika tersedia,
-        // namun tetap mengacu pada master data 3 kategori dari data/pricelist.ts
         api.get('/treatments')
             .then((res) => {
                 const items = Array.isArray(res.data?.data) ? res.data.data : []
-                if (items.length > 0) {
-                    const priceMap = new Map<string, any>()
-                    items.forEach((item: any) => {
-                        priceMap.set(String(item.nama_treatment || '').trim().toLowerCase(), item)
-                    })
-
-                    const updated = masterKategori.map((cat) => ({
-                        ...cat,
-                        layanan: cat.layanan.map((l) => {
-                            const dbItem = priceMap.get(l.nama.trim().toLowerCase())
-                            if (dbItem) {
-                                return {
-                                    ...l,
-                                    harga: dbItem.harga >= 1000 ? `${Math.round(dbItem.harga / 1000)}K` : `Rp ${dbItem.harga}`,
-                                    deskripsi: dbItem.deskripsi || l.deskripsi,
-                                }
-                            }
-                            return l
-                        }),
-                    }))
-                    setCategories(updated)
+                if (items.length === 0) {
+                    setCategories([])
+                    return
                 }
+
+                const grouped: Record<string, any[]> = {}
+                items.forEach((item: any) => {
+                    const cat = kategoriLayanan(item.nama_treatment || '')
+                    if (!grouped[cat]) grouped[cat] = []
+                    grouped[cat].push({
+                        nama: item.nama_treatment,
+                        harga: item.harga >= 1000 ? `${Math.round(item.harga / 1000)}K` : `Rp ${item.harga}`,
+                        durasi: `${item.durasi} menit`,
+                        deskripsi: item.deskripsi,
+                    })
+                })
+
+                const ordered = [
+                    ...URUTAN_KATEGORI.filter((c) => grouped[c]?.length),
+                    ...Object.keys(grouped).filter((c) => !URUTAN_KATEGORI.includes(c as any)),
+                ]
+
+                setCategories(
+                    ordered.map((catName) => ({
+                        nama: catName,
+                        layanan: grouped[catName],
+                    }))
+                )
             })
             .catch(() => {
-                // Jika offline atau error, tetap menggunakan master data dari pricelist.ts
-                setCategories(masterKategori)
+                setCategories([])
             })
+            .finally(() => setLoading(false))
     }, [])
 
     return (
