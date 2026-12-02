@@ -82,19 +82,19 @@ const enumerateDates = (start: string, end: string): string[] => {
   return result;
 };
 
-const mapJenis = (reason: string): string => {
-  const text = (reason || '').toLowerCase();
-  if (text.includes('cuti')) return 'Cuti Bersama';
-  if (
-    text.includes('libur') ||
-    text.includes('nasional') ||
-    text.includes('hari raya') ||
-    text.includes('natal') ||
-    text.includes('tahun baru')
-  ) {
-    return 'Libur Nasional';
-  }
-  return 'Manual';
+type KategoriTutup = 'Libur Nasional' | 'Cuti Bersama' | 'Manual';
+
+const KATEGORI_OPTIONS: { value: KategoriTutup; label: string }[] = [
+  { value: 'Libur Nasional', label: 'Libur Hari Raya/Nasional' },
+  { value: 'Cuti Bersama', label: 'Libur Cuti Bersama' },
+  { value: 'Manual', label: 'Lainnya' },
+];
+
+const labelKategori = (value?: string): string => {
+  if (value === 'Libur Nasional') return 'Libur Hari Raya/Nasional';
+  if (value === 'Cuti Bersama') return 'Libur Cuti Bersama';
+  if (value === 'Manual') return 'Lainnya';
+  return value || 'Lainnya';
 };
 
 const toDateTime = (date: string) => new Date(`${date}T00:00:00`).getTime();
@@ -151,7 +151,8 @@ export default function AdminJadwalLiburView() {
   // Form fields
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [reason, setReason] = useState('Renovasi Studio & Maintenance');
+  const [kategori, setKategori] = useState<KategoriTutup>('Manual');
+  const [keterangan, setKeterangan] = useState('');
 
   // Error handling state (muncul di atas kotakan intervensi jadwal)
   const [formError, setFormError] = useState(null);
@@ -266,10 +267,23 @@ export default function AdminJadwalLiburView() {
       return;
     }
 
-    if (!reason || !reason.trim()) {
+    const trimmedKeterangan = keterangan.trim();
+    if (!trimmedKeterangan) {
       setFormError(
-        'Keterangan libur belum dipilih. Harap tentukan keterangan/alasan libur.'
+        'Keterangan libur belum diisi. Harap jelaskan alasan libur pada kolom KETERANGAN.'
       );
+      scrollToFormError();
+      return;
+    }
+
+    if (trimmedKeterangan.length < 3) {
+      setFormError('Keterangan libur minimal 3 karakter.');
+      scrollToFormError();
+      return;
+    }
+
+    if (trimmedKeterangan.length > 150) {
+      setFormError('Keterangan libur maksimal 150 karakter.');
       scrollToFormError();
       return;
     }
@@ -380,8 +394,8 @@ export default function AdminJadwalLiburView() {
       endDate: effectiveEndDate,
       dateRange: dateRangeStr,
       days: daysCount,
-      reason,
-      type: mapJenis(reason),
+      reason: trimmedKeterangan,
+      type: kategori,
       bannerActive: isBannerActive,
     });
     setShowApplyModal(true);
@@ -414,6 +428,8 @@ export default function AdminJadwalLiburView() {
       );
       setStartDate('');
       setEndDate('');
+      setKeterangan('');
+      setKategori('Manual');
       setPendingHoliday(null);
       setShowApplyModal(false);
       setFormError(null);
@@ -514,11 +530,11 @@ export default function AdminJadwalLiburView() {
         </div>
 
         {/* Main Grid: Kontrol Operasional & Form */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Column: Kontrol Operasional Studio (5 Cols) */}
-          <div className="lg:col-span-5 space-y-6">
+          <div className="lg:col-span-5 flex">
             {/* Operational Status Toggle Card */}
-            <div className="relative rounded-2xl p-6 shadow-2xl overflow-hidden metallic-glass bg-[#1c2432]/95 border border-white/20 transition-all duration-300 hover:border-[#a7c9f8]/40 hover:shadow-[0_20px_45px_rgba(0,0,0,0.4),0_0_24px_rgba(167,201,248,0.15)] group space-y-5">
+            <div className="relative rounded-2xl p-6 shadow-2xl overflow-hidden metallic-glass bg-[#1c2432]/95 border border-white/20 transition-all duration-300 hover:border-[#a7c9f8]/40 hover:shadow-[0_20px_45px_rgba(0,0,0,0.4),0_0_24px_rgba(167,201,248,0.15)] group space-y-5 h-full flex flex-col justify-between w-full">
               <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
               <div className="pb-3 border-b border-white/10">
                 <div className="space-y-0.5">
@@ -576,7 +592,7 @@ export default function AdminJadwalLiburView() {
               </div>
 
               {/* Jam Operasional Rutin */}
-              <div className="space-y-3">
+              <div className="space-y-3 mt-auto">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-headline font-bold uppercase tracking-wider text-white">
                     Jam Operasional Rutin
@@ -645,7 +661,7 @@ export default function AdminJadwalLiburView() {
           </div>
 
           {/* Right Column: Form Atur Libur Khusus & Riwayat (7 Cols) */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="lg:col-span-7 flex flex-col space-y-6">
             {/* Error Alert Box TEPAT DI ATAS KOTAKAN INTERVENSI JADWAL */}
             {formError && (
               <div
@@ -684,7 +700,7 @@ export default function AdminJadwalLiburView() {
             {/* Form Atur Libur Khusus */}
             <div
               id="form-atur-libur"
-              className={`relative rounded-2xl p-6 shadow-2xl overflow-hidden metallic-glass bg-[#1c2432]/95 border transition-all duration-300 group space-y-5 ${formError
+              className={`relative rounded-2xl p-6 shadow-2xl overflow-hidden metallic-glass bg-[#1c2432]/95 border transition-all duration-300 group space-y-5 flex-1 flex flex-col ${formError
                 ? 'border-rose-500/50 shadow-[0_0_25px_rgba(244,63,94,0.15)]'
                 : 'border-white/20 hover:border-[#a7c9f8]/40 hover:shadow-[0_20px_45px_rgba(0,0,0,0.4),0_0_24px_rgba(167,201,248,0.15)]'
                 }`}
@@ -704,7 +720,7 @@ export default function AdminJadwalLiburView() {
               <form
                 onSubmit={handleValidateAndOpenApplyModal}
                 noValidate
-                className="space-y-4 text-xs"
+                className="space-y-4 text-xs flex-1 flex flex-col justify-between"
               >
                 {/* Pesan Error dengan ! merah tepat di atas kotakan input */}
                 {formError && (
@@ -759,26 +775,42 @@ export default function AdminJadwalLiburView() {
 
                 <div>
                   <label className="block font-headline uppercase tracking-wider text-slate-300 font-bold mb-1">
-                    Alasan Libur / Keterangan
+                    KATEGORI
                   </label>
                   <select
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
+                    value={kategori}
+                    onChange={(e) => setKategori(e.target.value as KategoriTutup)}
                     className="w-full bg-[#131922] text-white px-3.5 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-[#a7c9f8] focus:ring-2 focus:ring-[#a7c9f8]/30 focus:shadow-[0_0_15px_rgba(167,201,248,0.2)] transition-all cursor-pointer"
                   >
-                    <option value="Renovasi Studio & Maintenance">
-                      Renovasi Studio &amp; Maintenance
-                    </option>
-                    <option value="Acara Keluarga / Urusan Internal">
-                      Acara Keluarga / Urusan Internal
-                    </option>
-                    <option value="Libur Hari Raya & Nasional">
-                      Libur Hari Raya &amp; Nasional
-                    </option>
-                    <option value="Kendala Teknis / Pemadaman Listrik">
-                      Kendala Teknis / Pemadaman Listrik
-                    </option>
+                    {KATEGORI_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="block font-headline uppercase tracking-wider text-slate-300 font-bold mb-1">
+                    KETERANGAN
+                  </label>
+                  <input
+                    type="text"
+                    value={keterangan}
+                    onChange={(e) => {
+                      setKeterangan(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    maxLength={150}
+                    placeholder="Contoh: Renovasi studio & maintenance"
+                    className={`w-full bg-[#131922] text-white px-3.5 py-2.5 rounded-xl border transition-all placeholder:text-slate-500 ${formError
+                      ? 'border-rose-500/80 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/30'
+                      : 'border-white/10 focus:outline-none focus:border-[#a7c9f8] focus:ring-2 focus:ring-[#a7c9f8]/30 focus:shadow-[0_0_15px_rgba(167,201,248,0.2)]'
+                      }`}
+                  />
+                  <p className="mt-1 text-[10px] text-slate-400">
+                    {keterangan.trim().length}/150 karakter — tampil di tabel riwayat.
+                  </p>
                 </div>
 
                 {/* Banner Darurat Switch */}
@@ -806,12 +838,14 @@ export default function AdminJadwalLiburView() {
                 </div>
 
                 {/* Submit buttons */}
-                <div className="pt-3 border-t border-white/10 flex items-center justify-end gap-3">
+                <div className="pt-3 border-t border-white/10 flex items-center justify-end gap-3 mt-auto">
                   <button
                     type="button"
                     onClick={() => {
                       setStartDate('');
                       setEndDate('');
+                      setKategori('Manual');
+                      setKeterangan('');
                       setFormError(null);
                     }}
                     className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-headline font-bold uppercase text-[11px] cursor-pointer hover:scale-105 active:scale-95 transition-all"
@@ -831,8 +865,11 @@ export default function AdminJadwalLiburView() {
                 </div>
               </form>
             </div>
+          </div>
+        </div>
 
-            {/* Riwayat & Rencana Libur Khusus Table */}
+        {/* Riwayat & Rencana Libur Khusus Table (full width) */}
+        <div>
             <div className="relative rounded-2xl p-6 shadow-2xl overflow-hidden metallic-glass bg-[#1c2432]/95 border border-white/20 transition-all duration-300 hover:border-[#a7c9f8]/40 hover:shadow-[0_20px_45px_rgba(0,0,0,0.4),0_0_24px_rgba(167,201,248,0.15)] group">
               <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
               <div className="flex items-center justify-between mb-5">
@@ -846,8 +883,8 @@ export default function AdminJadwalLiburView() {
                   <thead>
                     <tr className="border-b border-white/10 text-[10px] font-headline font-bold uppercase tracking-wider text-[#9cb4cc]">
                       <th className="py-3 px-4 whitespace-nowrap">Tanggal / Periode</th>
-                      <th className="py-3 px-4 min-w-[140px]">Alasan</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Tipe</th>
+                      <th className="py-3 px-4 min-w-[140px]">Keterangan</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Kategori</th>
                       <th className="py-3 px-4 whitespace-nowrap">Status Banner</th>
                       <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
                     </tr>
@@ -884,7 +921,7 @@ export default function AdminJadwalLiburView() {
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#131922] border border-white/10 text-slate-300 text-[10px] font-headline uppercase font-bold whitespace-nowrap shadow-sm">
-                            {h.type}
+                            {labelKategori(h.type)}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
@@ -916,7 +953,6 @@ export default function AdminJadwalLiburView() {
                 </table>
               </div>
             </div>
-          </div>
         </div>
       </div>
 
@@ -968,9 +1004,17 @@ export default function AdminJadwalLiburView() {
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-slate-400 uppercase font-headline font-bold">
-                    Alasan:
+                    Kategori:
                   </span>
                   <span className="font-headline text-white font-bold">
+                    {labelKategori(pendingHoliday.type)}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-400 uppercase font-headline font-bold">
+                    Keterangan:
+                  </span>
+                  <span className="font-headline text-white font-bold text-right max-w-[60%]">
                     {pendingHoliday.reason}
                   </span>
                 </div>

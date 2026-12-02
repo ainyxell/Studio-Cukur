@@ -63,6 +63,7 @@ export default function AdminLayananProdukView() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [searchTreatment, setSearchTreatment] = useState('');
+  const [showForm, setShowForm] = useState(false);
 
   // Editing state for Treatment
   const [editingTreatmentId, setEditingTreatmentId] = useState<string | null>(null);
@@ -108,7 +109,19 @@ export default function AdminLayananProdukView() {
   }, [fetchTreatments]);
 
   // ================= TREATMENT CRUD =================
+  const handleOpenCreateForm = () => {
+    handleResetTreatmentForm();
+    setShowForm(true);
+    setTimeout(() => {
+      treatmentFormRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }, 50);
+  };
+
   const handleEditTreatment = (item: TreatmentItem) => {
+    setShowForm(true);
     setEditingTreatmentId(item.id);
     setTName(item.name);
     setTDuration(item.duration);
@@ -116,13 +129,17 @@ export default function AdminLayananProdukView() {
     setTStatus(item.active ? 'aktif' : 'nonaktif');
     setTDesc(item.desc || '');
 
-    if (treatmentFormRef.current) {
-      treatmentFormRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    setTimeout(() => {
+      treatmentFormRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }, 50);
     showToast(`Memuat data "${item.name}" ke panel editor`);
   };
 
   const handleResetTreatmentForm = () => {
+    setShowForm(false);
     setEditingTreatmentId(null);
     setTName('');
     setTDuration('30 Menit');
@@ -234,6 +251,15 @@ export default function AdminLayananProdukView() {
               Pengecekan dan pengaturan tambah, edit, serta aktif/nonaktif layanan treatment barbershop.
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={handleOpenCreateForm}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#131922] hover:bg-[#1c2432] text-white font-headline text-xs uppercase tracking-wider font-black border border-white/10 shadow-md transition-all duration-200 hover:scale-[1.03] active:scale-95 hover:shadow-[0_10px_25px_rgba(0,0,0,0.25)] cursor-pointer shrink-0"
+          >
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            <span>TAMBAH LAYANAN</span>
+          </button>
         </div>
 
         {/* ================= TABLE: DAFTAR TREATMENT ================= */}
@@ -367,6 +393,7 @@ export default function AdminLayananProdukView() {
         </div>
 
         {/* ================= FORM: REGISTRASI / EDIT TREATMENT ================= */}
+        {(showForm || editingTreatmentId) && (
         <div
           ref={treatmentFormRef}
           className="relative rounded-2xl p-6 sm:p-7 shadow-2xl overflow-hidden metallic-glass bg-[#1c2432]/95 border border-white/20 transition-all duration-300 hover:border-[#a7c9f8]/40 hover:shadow-[0_20px_45px_rgba(0,0,0,0.4),0_0_24px_rgba(167,201,248,0.15)] group max-w-4xl"
@@ -541,6 +568,7 @@ export default function AdminLayananProdukView() {
             </div>
           </form>
         </div>
+        )}
       </div>
     </div>
   );
