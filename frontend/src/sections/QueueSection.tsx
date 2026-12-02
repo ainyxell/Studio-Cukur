@@ -73,7 +73,7 @@ export default function QueueSection({ onBookingClick }) {
                     ) : (
                         <div className="inline-flex items-center gap-1.5 sm:gap-2 self-start rounded-full bg-[#161e29]/90 backdrop-blur-sm border border-white/15 px-3 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold tracking-wider text-white shadow-md sm:self-auto">
                             <span className="live-dot h-2 w-2 rounded-full bg-blue-400" />
-                            <span>{isLive ? 'DATABASE LIVE AKTIF' : 'UPDATE OTOMATIS AKTIF'}</span>
+                            <span>{isLive ? 'LIVE ANTREAN' : 'UPDATE OTOMATIS AKTIF'}</span>
                         </div>
                     )}
                 </Reveal>

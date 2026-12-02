@@ -66,13 +66,13 @@ export default function CustomerAntreanView({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-5 pb-3 sm:pb-4 border-b border-black/10">
           <div className="space-y-1 sm:space-y-1.5">
             <span className="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-700 font-headline">
-              LIVE MONITOR
+              LIVE ANTREAN
             </span>
             <h1 className="text-xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
               REAL-TIME QUEUE
             </h1>
             <p className="font-body text-[11px] sm:text-sm font-medium text-slate-700 max-w-2xl leading-relaxed">
-              Pantau antrean berjalan dan giliran anda secara real-time dari database.
+              Pantau antrean berjalan dan giliran anda secara real-time.
             </p>
           </div>
           <div className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-[#18212c]/90 border border-white/15 px-3 py-1.5 text-[10px] sm:text-xs font-semibold tracking-wider text-white shadow-md">
