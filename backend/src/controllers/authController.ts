@@ -11,9 +11,9 @@ import { buatTokenReset, sha256, OWNER_COLUMN, ResetOwner } from '../services/re
 import { setSessionCookie, clearSessionCookie } from '../config/cookie';
 
 const BCRYPT_ROUNDS = 12;
-// Lama login kalau "ingat saya" dicentang. Tanpa itu, lamanya mengikuti JWT_EXPIRES_IN di .env
-const REMEMBER_CUSTOMER_EXPIRES = '30d';
-const REMEMBER_STAFF_EXPIRES = '7d'; // Admin dan SuperAdmin dibuat lebih pendek karena lebih sensitif
+// Lama login kalau "ingat saya" dicentang (3 hari). Tanpa itu, maksimal 30 menit (mengikuti JWT_EXPIRES_IN di .env).
+const REMEMBER_EXPIRES = '3d';
+const DEFAULT_EXPIRES = '30m';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   // 1. Validasi dulu (murah), supaya salah ketik tidak menghabiskan token captcha
@@ -197,9 +197,9 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     const secret = process.env.JWT_SECRET;
     if (!secret) throw new Error('JWT_SECRET belum diisi di .env');
 
-    // Lama token: standar dari .env, atau lebih panjang kalau "ingat saya" dicentang
-    const rememberExpires = account.role === 'User' ? REMEMBER_CUSTOMER_EXPIRES : REMEMBER_STAFF_EXPIRES;
-    const expiresIn = (remember_me ? rememberExpires : process.env.JWT_EXPIRES_IN || '1h') as SignOptions['expiresIn'];
+    // Lama token: 30 menit (atau JWT_EXPIRES_IN di .env), atau 3 hari kalau "ingat saya" dicentang
+    const defaultExpires = process.env.JWT_EXPIRES_IN || DEFAULT_EXPIRES;
+    const expiresIn = (remember_me ? REMEMBER_EXPIRES : defaultExpires) as SignOptions['expiresIn'];
 
     const token = jwt.sign({ id: account.id, email: account.email, role: account.role }, secret, {
       algorithm: 'HS256',

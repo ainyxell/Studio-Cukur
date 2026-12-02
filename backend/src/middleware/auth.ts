@@ -93,7 +93,8 @@ export function requireRole(...roles: Role[]) {
 
 export async function optionalAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  const bearerToken = header.startsWith('Bearer ') ? header.slice(7) : null;
+  const token: string | null = req.cookies?.[SESSION_COOKIE] ?? bearerToken;
   const secret = process.env.JWT_SECRET;
 
   if (token && secret) {

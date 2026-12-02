@@ -77,7 +77,7 @@ export default function CustomerAntreanView({
           </div>
           <div className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-[#18212c]/90 border border-white/15 px-3 py-1.5 text-[10px] sm:text-xs font-semibold tracking-wider text-white shadow-md">
             <span className="h-2 w-2 rounded-full bg-[#7b92ad] animate-pulse" />
-            <span>DATABASE LIVE AKTIF</span>
+            <span>LIVE ANTREAN</span>
           </div>
         </div>
 
