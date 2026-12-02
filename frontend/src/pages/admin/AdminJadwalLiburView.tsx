@@ -513,20 +513,6 @@ export default function AdminJadwalLiburView() {
               penetapan jadwal libur khusus studio.
             </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              const el = document.getElementById('form-atur-libur');
-              if (el) el.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className="px-4 py-2.5 bg-white text-neutral-900 hover:bg-slate-200 rounded-xl font-headline font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all duration-200 shadow-md cursor-pointer self-start md:self-auto hover:scale-[1.03] active:scale-95 hover:shadow-[0_0_25px_rgba(255,255,255,0.45)]"
-          >
-            <span className="material-symbols-outlined text-[18px]">
-              add_circle
-            </span>
-            <span>Atur Libur Khusus</span>
-          </button>
         </div>
 
         {/* Main Grid: Kontrol Operasional & Form */}
