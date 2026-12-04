@@ -148,7 +148,6 @@ const BOOKING_ERRORS: Record<string, [number, string]> = {
   DATE_CLOSED: [409, 'Tanggal tersebut tutup, silakan pilih tanggal lain'],
   OUT_OF_WINDOW: [400, 'Tanggal di luar jadwal pemesanan'],
   TREATMENT_INACTIVE: [404, 'Treatment tidak ditemukan atau tidak aktif'],
-  NEEDS_CONSULTATION: [409, 'Treatment ini perlu konsultasi dengan admin terlebih dahulu'],
   BLOCK_INVALID: [400, 'Blok waktu tidak valid'],
   EXCEEDS_CLOSING: [400, 'Blok melewati jam tutup'],
   SLOT_PASSED: [409, 'Blok waktu sudah terlewat atau kurang dari 15 menit lagi'],

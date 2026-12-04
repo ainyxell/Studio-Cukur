@@ -32,11 +32,11 @@ interface TreatmentRow {
   jumlah_blok: number | null;
 }
 
-// Customer hanya bisa memesan treatment 1 blok sendiri, selebihnya lewat admin
+// Semua treatment aktif bisa langsung dipesan customer
 const toDto = ({ is_active, jumlah_blok, ...rest }: TreatmentRow, staff: boolean) => ({
   ...rest,
   jumlah_blok,
-  perlu_konsultasi: jumlah_blok === null ? null : jumlah_blok > 1,
+  perlu_konsultasi: false,
   ...(staff ? { is_active } : {}),
 });
 
