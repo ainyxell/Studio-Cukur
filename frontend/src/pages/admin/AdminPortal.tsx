@@ -4,10 +4,19 @@ import AdminLayananProdukView from './AdminLayananProdukView';
 import AdminInventarisView from './AdminInventarisView';
 import AdminRekapOmsetView from './AdminRekapOmsetView';
 import AdminJadwalLiburView from './AdminJadwalLiburView';
+import AdminKelolaView from './AdminKelolaView';
 import api from '../../services/api';
 import { tanggalHariIni } from '../../lib/jam';
+import { useAuth } from '../../context/AuthContext';
 
-const NAV_ITEMS = [
+interface NavItem {
+  id: string;
+  label: string;
+  icon: string;
+  badge?: string;
+}
+
+const BASE_NAV_ITEMS: NavItem[] = [
   { id: 'live-antrean', label: 'Live Antrean', icon: 'view_kanban' },
   { id: 'layanan-produk', label: 'Katalog Layanan', icon: 'content_cut' },
   { id: 'inventaris', label: 'Inventaris & Stok', icon: 'inventory_2' },
@@ -28,12 +37,41 @@ export default function AdminPortal({
   onNavigateCustomer,
   onLogout,
 }: AdminPortalProps) {
+  const { user } = useAuth();
+  const isSuperAdmin = String(user?.role || '').toLowerCase() === 'superadmin';
+
+  const navItems: NavItem[] = isSuperAdmin
+    ? [
+        ...BASE_NAV_ITEMS,
+        { id: 'kelola-admin', label: 'Kelola Admin', icon: 'manage_accounts', badge: 'SUPER' },
+      ]
+    : BASE_NAV_ITEMS;
+
   const [activeTab, setActiveTab] = useState(initialTab);
   const [shopOpen, setShopOpen] = useState<boolean | null>(null);
   const [statusReason, setStatusReason] = useState<string | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusError, setStatusError] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('admin_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('admin_sidebar_collapsed', String(next));
+      } catch {
+        // abaikan jika storage diblokir
+      }
+      return next;
+    });
+  };
 
   // Status buka/tutup studio diambil dari backend (hari operasional + jam + tanggal libur)
   const loadShopStatus = useCallback(async () => {
@@ -90,14 +128,33 @@ export default function AdminPortal({
 
       {/* Left Sidebar with Glass Metallic Effect */}
       <aside
-        className={`fixed left-0 top-0 h-full w-72 z-50 flex flex-col justify-between metallic-glass bg-[#18212c]/95 backdrop-blur-2xl border-r border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-transform duration-300 ease-in-out ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-          }`}
+        className={`fixed left-0 top-0 h-full w-72 z-50 flex flex-col justify-between bg-[#18212c]/95 backdrop-blur-2xl border-r border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-[width,transform] duration-300 ease-in-out ${
+          sidebarCollapsed ? 'lg:w-20' : 'lg:w-72'
+        } ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         {/* Right specular hairline stroke */}
         <div className="absolute inset-y-0 right-0 w-[1.5px] bg-gradient-to-b from-transparent via-white/20 to-transparent pointer-events-none" />
+
+        {/* Desktop Collapse / Expand Edge Handle */}
+        <button
+          type="button"
+          onClick={toggleSidebarCollapsed}
+          aria-label={sidebarCollapsed ? 'Perluas Sidebar' : 'Perkecil Sidebar'}
+          title={sidebarCollapsed ? 'Perluas Sidebar' : 'Perkecil Sidebar'}
+          className="hidden lg:flex absolute -right-3.5 top-6 z-50 w-7 h-7 rounded-full bg-[#1c2432] hover:bg-white text-slate-300 hover:text-neutral-900 border border-white/25 shadow-[0_4px_14px_rgba(0,0,0,0.45)] items-center justify-center cursor-pointer transition-all duration-200 hover:scale-110 active:scale-95"
+        >
+          <span className="material-symbols-outlined text-[18px]">
+            {sidebarCollapsed ? 'chevron_right' : 'chevron_left'}
+          </span>
+        </button>
+
         <div className="flex flex-col">
           {/* Logo / Brand Header with Interactive Hover (Turns White) */}
-          <div className="h-20 px-6 flex items-center justify-between border-b border-white/10 bg-[#131922]/80 backdrop-blur-md">
+          <div
+            className={`h-20 px-6 flex items-center justify-between border-b border-white/10 bg-[#131922]/80 backdrop-blur-md transition-[padding] duration-300 ${
+              sidebarCollapsed ? 'lg:px-2 lg:justify-center' : ''
+            }`}
+          >
             <button
               type="button"
               onClick={onNavigateHome}
@@ -105,7 +162,11 @@ export default function AdminPortal({
               title="Ke Beranda Studio Cukur"
             >
               {/* Box logo turns solid white on hover, text turns black, matching homescreen */}
-              <div className="rounded-sm border-[2.5px] border-white px-2.5 py-1 text-center tracking-tighter text-white transition-all duration-200 group-hover:bg-white group-hover:text-neutral-900 group-hover:shadow-[0_0_18px_rgba(255,255,255,0.45)] group-hover:scale-105 active:scale-95">
+              <div
+                className={`rounded-sm border-[2.5px] border-white px-2.5 py-1 text-center tracking-tighter text-white transition-all duration-200 group-hover:bg-white group-hover:text-neutral-900 group-hover:shadow-[0_0_18px_rgba(255,255,255,0.45)] group-hover:scale-105 active:scale-95 shrink-0 ${
+                  sidebarCollapsed ? 'lg:px-1.5' : ''
+                }`}
+              >
                 <div className="font-display text-[13px] font-black leading-none group-hover:text-neutral-900 transition-colors">
                   STUDIO
                 </div>
@@ -114,10 +175,15 @@ export default function AdminPortal({
                 </div>
               </div>
 
-              <div className="flex flex-col">
+              <div className={`flex flex-col ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
                 <span className="font-headline font-black text-xs uppercase tracking-wider text-white group-hover:text-[#a7c9f8] transition-colors leading-tight">
-                  ADMIN DASHBOARD
+                  {isSuperAdmin ? 'SUPERADMIN DASHBOARD' : 'ADMIN DASHBOARD'}
                 </span>
+                {isSuperAdmin && (
+                  <span className="text-[9px] font-headline font-black uppercase tracking-widest text-amber-300">
+                    MASTER CONTROL
+                  </span>
+                )}
               </div>
             </button>
 
@@ -131,8 +197,18 @@ export default function AdminPortal({
           </div>
 
           {/* Status Bar with Interactive Glass Glow & Tactile Scale */}
-          <div className="px-5 py-4">
-            <div className="group/status flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#131922]/90 border border-white/10 shadow-inner transition-all duration-300 ease-out hover:scale-[1.02] hover:-translate-y-0.5 hover:border-[#a7c9f8]/40 hover:bg-[#18212d] hover:shadow-[0_10px_25px_rgba(0,0,0,0.35),0_0_15px_rgba(167,201,248,0.15)]">
+          <div className={`px-5 py-4 transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:px-2.5 lg:py-3.5' : ''}`}>
+            <div
+              onClick={sidebarCollapsed ? toggleShopStatus : undefined}
+              title={
+                sidebarCollapsed
+                  ? `STATUS: ${shopOpen === null ? '...' : shopOpen ? 'BUKA' : 'TUTUP'} (klik untuk ubah)`
+                  : undefined
+              }
+              className={`group/status flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#131922]/90 border border-white/10 shadow-inner transition-all duration-300 ease-out hover:scale-[1.02] hover:-translate-y-0.5 hover:border-[#a7c9f8]/40 hover:bg-[#18212d] hover:shadow-[0_10px_25px_rgba(0,0,0,0.35),0_0_15px_rgba(167,201,248,0.15)] ${
+                sidebarCollapsed ? 'lg:px-0 lg:py-3 lg:justify-center lg:cursor-pointer' : ''
+              }`}
+            >
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="relative flex h-2.5 w-2.5 shrink-0">
                   <span
@@ -146,7 +222,7 @@ export default function AdminPortal({
                       }`}
                   ></span>
                 </span>
-                <div className="flex flex-col min-w-0">
+                <div className={`flex flex-col min-w-0 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
                   <span className="font-headline text-xs font-bold tracking-wider text-white">
                     STATUS: {shopOpen === null ? '...' : shopOpen ? 'BUKA' : 'TUTUP'}
                   </span>
@@ -159,33 +235,45 @@ export default function AdminPortal({
               </div>
               <button
                 type="button"
-                onClick={toggleShopStatus}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleShopStatus();
+                }}
                 disabled={shopOpen === null || statusBusy}
-                className="shrink-0 px-3 py-1 text-[10px] font-headline font-bold uppercase rounded-lg bg-white/10 text-slate-200 hover:bg-white hover:text-neutral-900 transition-all duration-200 cursor-pointer border border-white/10 hover:shadow-[0_0_10px_rgba(255,255,255,0.3)] hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white/10 disabled:hover:text-slate-200"
+                className={`shrink-0 px-3 py-1 text-[10px] font-headline font-bold uppercase rounded-lg bg-white/10 text-slate-200 hover:bg-white hover:text-neutral-900 transition-all duration-200 cursor-pointer border border-white/10 hover:shadow-[0_0_10px_rgba(255,255,255,0.3)] hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white/10 disabled:hover:text-slate-200 ${
+                  sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
               >
                 {statusBusy ? '...' : shopOpen ? 'Tutup' : 'Buka'}
               </button>
             </div>
             {statusError && (
-              <p className="mt-2 px-2 text-[10px] font-medium text-rose-300">{statusError}</p>
+              <p className={`mt-2 px-2 text-[10px] font-medium text-rose-300 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
+                {statusError}
+              </p>
             )}
           </div>
 
           {/* Navigation Links with Glass Effect & Hover Glow */}
-          <nav className="px-3.5 space-y-1.5">
-            {NAV_ITEMS.map((item) => {
+          <nav className={`px-3.5 space-y-1.5 transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:px-2.5' : ''}`}>
+            {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  title={sidebarCollapsed ? item.label : undefined}
                   onClick={() => {
                     setActiveTab(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 text-xs font-headline uppercase tracking-wider font-bold cursor-pointer group active:scale-98 ${isActive
+                  className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 text-xs font-headline uppercase tracking-wider font-bold cursor-pointer group active:scale-98 ${
+                    sidebarCollapsed ? 'lg:justify-center lg:px-0 lg:py-3' : ''
+                  } ${isActive
                     ? 'bg-white text-neutral-900 shadow-[0_4px_20px_rgba(255,255,255,0.25)] font-black border border-white scale-[1.02]'
-                    : 'text-slate-300 hover:text-white hover:bg-white/10 hover:border-white/20 border border-transparent hover:shadow-[0_0_15px_rgba(167,201,248,0.15)] hover:translate-x-1'
+                    : `text-slate-300 hover:text-white hover:bg-white/10 hover:border-white/20 border border-transparent hover:shadow-[0_0_15px_rgba(167,201,248,0.15)] ${
+                        sidebarCollapsed ? 'lg:hover:translate-x-0 hover:translate-x-1' : 'hover:translate-x-1'
+                      }`
                     }`}
                 >
                   <div className="flex items-center gap-3">
@@ -195,12 +283,22 @@ export default function AdminPortal({
                     >
                       {item.icon}
                     </span>
-                    <span>{item.label}</span>
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>{item.label}</span>
                   </div>
-                  {isActive ? (
-                    <span className="w-1.5 h-4 rounded-full bg-[#a7c9f8] shadow-[0_0_8px_#a7c9f8]"></span>
-                  ) : (
-                    <span className="w-1.5 h-1.5 rounded-full bg-transparent group-hover:bg-[#a7c9f8]/60 transition-colors"></span>
+                  <div className={`flex items-center gap-2 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
+                    {item.badge && !isActive && (
+                      <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                        {item.badge}
+                      </span>
+                    )}
+                    {isActive ? (
+                      <span className="w-1.5 h-4 rounded-full bg-[#a7c9f8] shadow-[0_0_8px_#a7c9f8]"></span>
+                    ) : (
+                      <span className="w-1.5 h-1.5 rounded-full bg-transparent group-hover:bg-[#a7c9f8]/60 transition-colors"></span>
+                    )}
+                  </div>
+                  {sidebarCollapsed && item.badge && !isActive && (
+                    <span className="hidden lg:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-300" />
                   )}
                 </button>
               );
@@ -209,33 +307,51 @@ export default function AdminPortal({
         </div>
 
         {/* Sidebar Footer: Portal Switchers & Logout */}
-        <div className="p-4 border-t border-white/10 space-y-2 bg-[#131922]/80 backdrop-blur-md">
+        <div
+          className={`p-4 border-t border-white/10 space-y-2 bg-[#131922]/80 backdrop-blur-md transition-[padding] duration-300 ${
+            sidebarCollapsed ? 'lg:p-2.5' : ''
+          }`}
+        >
           <button
             type="button"
+            title={sidebarCollapsed ? 'Ke Beranda' : undefined}
             onClick={onNavigateHome}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-headline font-bold uppercase tracking-wider text-slate-300 hover:bg-white/10 hover:text-white transition-all duration-200 cursor-pointer border border-transparent hover:border-white/15 hover:scale-[1.02] active:scale-98"
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-headline font-bold uppercase tracking-wider text-slate-300 hover:bg-white/10 hover:text-white transition-all duration-200 cursor-pointer border border-transparent hover:border-white/15 hover:scale-[1.02] active:scale-98 ${
+              sidebarCollapsed ? 'lg:justify-center lg:px-0 lg:py-2.5' : ''
+            }`}
           >
             <span className="material-symbols-outlined text-[18px]">home</span>
-            <span>Ke Beranda</span>
+            <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Ke Beranda</span>
           </button>
 
           {onLogout && (
             <button
               type="button"
+              title={sidebarCollapsed ? 'Keluar' : undefined}
               onClick={onLogout}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-headline font-bold uppercase tracking-wider text-rose-300/80 hover:bg-rose-500/15 hover:text-rose-200 transition-all duration-200 cursor-pointer border border-transparent hover:border-rose-500/30 hover:scale-[1.02] active:scale-98"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-headline font-bold uppercase tracking-wider text-rose-300/80 hover:bg-rose-500/15 hover:text-rose-200 transition-all duration-200 cursor-pointer border border-transparent hover:border-rose-500/30 hover:scale-[1.02] active:scale-98 ${
+                sidebarCollapsed ? 'lg:justify-center lg:px-0 lg:py-2.5' : ''
+              }`}
             >
               <span className="material-symbols-outlined text-[18px]">logout</span>
-              <span>Keluar</span>
+              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Keluar</span>
             </button>
           )}
         </div>
       </aside>
 
       {/* Main Area */}
-      <div className="lg:pl-72 flex-1 flex flex-col w-full max-w-full min-w-0 relative z-10">
+      <div
+        className={`flex-1 flex flex-col w-full max-w-full min-w-0 transition-[padding] duration-300 ease-in-out ${
+          sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72'
+        }`}
+      >
         {/* Top Header */}
-        <header className="fixed top-0 left-0 lg:left-72 right-0 h-20 bg-[#18212c]/90 backdrop-blur-xl z-40 border-b border-white/10 shadow-lg">
+        <header
+          className={`fixed top-0 left-0 right-0 h-20 bg-[#18212c]/90 backdrop-blur-xl z-40 border-b border-white/10 shadow-lg transition-[left] duration-300 ease-in-out ${
+            sidebarCollapsed ? 'lg:left-20' : 'lg:left-72'
+          }`}
+        >
           {/* Top specular hairline stroke */}
           <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
           <div className="h-20 w-full px-4 lg:px-8 flex items-center justify-between">
@@ -248,22 +364,40 @@ export default function AdminPortal({
                 <span className="material-symbols-outlined text-[20px]">menu</span>
               </button>
               <span className="font-headline font-black text-xs sm:text-sm tracking-wider uppercase text-white">
-                STUDIO CUKUR - ADMIN CONSOLE
+                {isSuperAdmin ? 'STUDIO CUKUR - SUPERADMIN CONSOLE' : 'STUDIO CUKUR - ADMIN CONSOLE'}
               </span>
             </div>
 
             <div className="flex items-center gap-4">
               <div className="group/user flex items-center gap-3 p-1.5 rounded-2xl hover:bg-white/5 transition-all duration-200 cursor-default">
-                <div className="w-9 h-9 rounded-xl bg-[#232d3b] border border-white/15 flex items-center justify-center text-white shadow-sm transition-all duration-300 ease-out group-hover/user:scale-110 group-hover/user:border-[#a7c9f8]/50 group-hover/user:shadow-[0_0_12px_rgba(167,201,248,0.25)]">
-                  <span className="material-symbols-outlined text-[18px] text-[#9cb4cc]">person</span>
+                <div
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center text-white shadow-sm transition-all duration-300 ease-out group-hover/user:scale-110 ${
+                    isSuperAdmin
+                      ? 'bg-amber-500/20 border-amber-400/40 shadow-[0_0_12px_rgba(251,191,36,0.25)]'
+                      : 'bg-[#232d3b] border-white/15'
+                  }`}
+                >
+                  <span
+                    className={`material-symbols-outlined text-[18px] ${
+                      isSuperAdmin ? 'text-amber-300' : 'text-[#9cb4cc]'
+                    }`}
+                  >
+                    {isSuperAdmin ? 'shield_person' : 'person'}
+                  </span>
                 </div>
                 <div className="hidden sm:flex flex-col text-left leading-tight">
                   <span className="font-headline text-xs font-bold text-white">
-                    Mas Fahmi
+                    {user?.fullName || user?.full_name || (isSuperAdmin ? 'Super Admin' : 'Mas Fahmi')}
                   </span>
-                  <span className="font-headline text-[10px] uppercase tracking-wider text-[#9cb4cc] font-bold">
-                    ADMIN
-                  </span>
+                  {isSuperAdmin ? (
+                    <span className="font-headline text-[9px] uppercase tracking-wider text-amber-300 font-black">
+                      SUPERADMIN
+                    </span>
+                  ) : (
+                    <span className="font-headline text-[10px] uppercase tracking-wider text-[#9cb4cc] font-bold">
+                      ADMIN
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -271,13 +405,14 @@ export default function AdminPortal({
         </header>
 
         {/* Dynamic Main Body with Smooth Fade-Slide Transition */}
-        <main className="relative pt-20 flex-1 flex flex-col">
-          <div key={activeTab} className="w-full flex-1 flex flex-col animate-fadeSlide">
+        <main className="relative pt-20 flex-1 flex flex-col min-w-0">
+          <div key={activeTab} className="w-full max-w-7xl mx-auto flex-1 flex flex-col animate-fadeSlide px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-8">
             {activeTab === 'live-antrean' && <AdminLiveAntreanView />}
             {activeTab === 'layanan-produk' && <AdminLayananProdukView />}
             {activeTab === 'inventaris' && <AdminInventarisView />}
             {activeTab === 'rekap-omset' && <AdminRekapOmsetView />}
             {activeTab === 'jadwal-libur' && <AdminJadwalLiburView />}
+            {activeTab === 'kelola-admin' && isSuperAdmin && <AdminKelolaView />}
           </div>
         </main>
       </div>

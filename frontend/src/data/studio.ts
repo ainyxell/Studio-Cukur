@@ -27,7 +27,7 @@ export const studio: StudioConfig = {
     pembayaran: 'Tunai & QRIS (Di Kasir Studio)',
     whatsapp: '6281548340065', // Kontak WhatsApp Mas Fahmi (+62 815-4834-0065)
     whatsappDisplay: '+62 815-4834-0065',
-    alamat: 'Jl. Pandanaran No. 45, Boyolali Kota, Jawa Tengah 57311',
-    mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Studio+Cukur+Boyolali',
+    alamat: 'Griya Pasific Indah E16, Randusari, Teras, Boyolali, Jawa Tengah',
+    mapsUrl: 'https://maps.app.goo.gl/W8CFToP85ADJSMQA8',
     foto: '', // taruh foto di public/foto-studio.jpg lalu isi '/foto-studio.jpg'
 };

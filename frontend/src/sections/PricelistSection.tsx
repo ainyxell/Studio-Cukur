@@ -3,43 +3,45 @@ import api from '../services/api'
 import Section from '../components/Section'
 import Reveal from '../components/Reveal'
 import LayananCard from '../components/LayananCard'
-import { kategoriLayanan, URUTAN_KATEGORI } from '../lib/kategori'
+import { kategori as masterKategori } from '../data/pricelist'
 
 export default function PricelistSection() {
-    const [categories, setCategories] = useState<any[]>([])
-    const [loading, setLoading] = useState(true)
+    const [categories, setCategories] = useState(masterKategori)
+    const [loading, setLoading] = useState(false)
 
     useEffect(() => {
+        // Sinkronisasi harga terbaru dari database jika tersedia,
+        // namun tetap mengacu pada master data 3 kategori dari data/pricelist.ts
         api.get('/treatments')
             .then((res) => {
                 const items = Array.isArray(res.data?.data) ? res.data.data : []
                 if (items.length > 0) {
-                    const grouped: Record<string, any[]> = {}
-                    items.forEach((item) => {
-                        const cat = kategoriLayanan(item.nama_treatment)
-
-                        if (!grouped[cat]) grouped[cat] = []
-                        grouped[cat].push({
-                            nama: item.nama_treatment,
-                            harga: item.harga >= 1000 ? `${Math.round(item.harga / 1000)}K` : `Rp ${item.harga}`,
-                            durasi: `${item.durasi} menit`,
-                            deskripsi: item.deskripsi,
-                        })
+                    const priceMap = new Map<string, any>()
+                    items.forEach((item: any) => {
+                        priceMap.set(String(item.nama_treatment || '').trim().toLowerCase(), item)
                     })
 
-                    const result = URUTAN_KATEGORI
-                        .filter((catName) => grouped[catName]?.length > 0)
-                        .map((catName) => ({
-                            nama: catName,
-                            layanan: grouped[catName],
-                        }))
-                    setCategories(result)
-                } else {
-                    setCategories([])
+                    const updated = masterKategori.map((cat) => ({
+                        ...cat,
+                        layanan: cat.layanan.map((l) => {
+                            const dbItem = priceMap.get(l.nama.trim().toLowerCase())
+                            if (dbItem) {
+                                return {
+                                    ...l,
+                                    harga: dbItem.harga >= 1000 ? `${Math.round(dbItem.harga / 1000)}K` : `Rp ${dbItem.harga}`,
+                                    deskripsi: dbItem.deskripsi || l.deskripsi,
+                                }
+                            }
+                            return l
+                        }),
+                    }))
+                    setCategories(updated)
                 }
             })
-            .catch(() => setCategories([]))
-            .finally(() => setLoading(false))
+            .catch(() => {
+                // Jika offline atau error, tetap menggunakan master data dari pricelist.ts
+                setCategories(masterKategori)
+            })
     }, [])
 
     return (
@@ -89,7 +91,7 @@ export default function PricelistSection() {
                                         <div
                                             className={`space-y-2 sm:space-y-2.5 ${
                                                 isScrollable
-                                                    ? 'max-h-[300px] sm:max-h-[355px] overflow-y-auto p-1.5 sm:p-2 pr-2 sm:pr-2.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.25)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-black/20 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/25 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/45'
+                                                    ? 'max-h-[300px] sm:max-h-[365px] overflow-y-auto -mx-2 px-2 py-2 sm:-mx-2.5 sm:px-2.5 sm:py-2.5 sm:pr-3 scroll-py-2.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.25)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-black/20 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/25 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/45'
                                                     : ''
                                             }`}
                                         >

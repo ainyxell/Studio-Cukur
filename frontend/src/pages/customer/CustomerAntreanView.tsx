@@ -1,16 +1,23 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { getNext7DaysWIB } from '../../lib/jam';
+import { studio } from '../../data/studio';
+import LiveQueueFilterBar, { filterQueueRows } from '../../components/LiveQueueFilterBar';
 
 export default function CustomerAntreanView({
   onOpenTicket,
   onCancelTicket,
 }: {
   onOpenTicket?: (ticket: any) => void;
-  onCancelTicket?: (ticket: { id: string; nomor: string; jam_mulai: string }) => void;
+  onCancelTicket?: (ticket: { id: string; nomor: string; jam_mulai: string; tanggal?: string; harga?: number }) => void;
 }) {
   const { user } = useAuth();
   const userName = user?.fullName || 'Pelanggan';
+  const days = useMemo(() => getNext7DaysWIB(), []);
+  const [selectedDate, setSelectedDate] = useState(days[0].id);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('semua');
   const [queueData, setQueueData] = useState<any[]>([]);
   const [meta, setMeta] = useState<{ buka: boolean; alasan_tutup: string | null; jam_buka?: string; jam_tutup?: string; tanggal?: string; hari?: string }>({
     buka: true,
@@ -18,9 +25,13 @@ export default function CustomerAntreanView({
   });
   const [loading, setLoading] = useState(true);
 
+  const isToday = selectedDate === days[0].id;
+  const jamBukaTampil = (meta.jam_buka || studio.jamBuka).replace(':', '.');
+  const jamTutupTampil = (meta.jam_tutup || studio.jamTutup).replace(':', '.');
+
   const fetchLive = useCallback(async () => {
     try {
-      const res = await api.get('/queues/live');
+      const res = await api.get('/queues/live', { params: { tanggal: selectedDate } });
       setMeta({
         buka: Boolean(res.data?.buka_sekarang ?? res.data?.buka),
         alasan_tutup: res.data?.alasan_tutup || null,
@@ -35,9 +46,10 @@ export default function CustomerAntreanView({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedDate]);
 
   useEffect(() => {
+    setLoading(true);
     fetchLive();
     const timer = setInterval(fetchLive, 10000);
     return () => clearInterval(timer);
@@ -48,6 +60,10 @@ export default function CustomerAntreanView({
     (q) => q.is_mine && ['menunggu', 'dipanggil', 'dilayani'].includes(String(q.status).toLowerCase())
   );
   const waitingCount = queueData.filter((q) => String(q.status).toLowerCase() === 'menunggu').length;
+  const filteredQueues = useMemo(
+    () => filterQueueRows(queueData, searchQuery, statusFilter),
+    [queueData, searchQuery, statusFilter]
+  );
 
   const getBadgeStyle = (status: string) => {
     const s = String(status || '').toLowerCase();
@@ -100,15 +116,14 @@ export default function CustomerAntreanView({
         <div className="metallic-glass rounded-2xl p-5 sm:p-7 bg-[#1c2432]/95 border border-white/20 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#50667f]/30 text-[#9cb4cc] border border-[#728aa6]/40">
-              {meta.hari ? `${meta.hari}, ${meta.tanggal}` : 'HARI INI'}
+              <span className="material-symbols-outlined text-[13px]">schedule</span>
+              <span>Jam Operasional: {jamBukaTampil} - {jamTutupTampil} WIB</span>
             </span>
             <h2 className="font-headline text-xl sm:text-3xl font-black text-white uppercase">
               Hai, {userName}
             </h2>
             <p className="text-xs sm:text-sm text-slate-300">
-              {meta.jam_buka && meta.jam_tutup
-                ? `Jam operasional hari ini: ${meta.jam_buka} - ${meta.jam_tutup} WIB • ${waitingCount} antrean menunggu.`
-                : `${waitingCount} antrean menunggu.`}
+              Selamat datang di studio cukur Boyolali. Pantau antrean Anda atau reservasi jadwal cukur baru.
             </p>
           </div>
 
@@ -162,6 +177,8 @@ export default function CustomerAntreanView({
                       id: myTicket.id,
                       nomor: myTicket.nomor,
                       jam_mulai: myTicket.jam_mulai,
+                      tanggal: meta.tanggal,
+                      harga: myTicket.harga,
                     })
                   }
                   className="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-headline font-bold text-xs uppercase tracking-wider cursor-pointer"
@@ -173,22 +190,53 @@ export default function CustomerAntreanView({
           </div>
         )}
 
-        {/* Queue Table */}
+        {/* Queue Table (terhubung langsung dengan filter & pencarian hari) */}
         <div className="metallic-glass rounded-2xl overflow-hidden bg-[#1c2432]/95 border border-white/15 shadow-2xl">
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-            <h3 className="font-headline font-bold text-sm text-white uppercase tracking-wider">
-              Daftar Antrean Hari Ini
-            </h3>
-            <span className="text-xs text-slate-400">{queueData.length} antrean</span>
-          </div>
+          <LiveQueueFilterBar
+            title={`Daftar Antrean ${isToday ? 'Hari Ini' : `(${meta.hari ? `${meta.hari}, ${meta.tanggal}` : selectedDate})`}`}
+            countLabel={
+              filteredQueues.length !== queueData.length
+                ? `${filteredQueues.length} dari ${queueData.length} antrean`
+                : `${queueData.length} antrean`
+            }
+            days={days}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+          />
 
           {loading ? (
             <div className="p-8 text-center text-slate-400 text-sm">Memuat antrean...</div>
           ) : queueData.length === 0 ? (
             <div className="p-10 text-center text-slate-400 space-y-2">
               <span className="material-symbols-outlined text-4xl text-slate-500">event_seat</span>
-              <p className="text-sm font-bold text-white uppercase">Belum Ada Antrean Hari Ini</p>
-              <p className="text-xs text-slate-400">Data antrean di database masih kosong untuk hari ini.</p>
+              <p className="text-sm font-bold text-white uppercase">
+                Belum Ada Antrean {isToday ? 'Hari Ini' : ''}
+              </p>
+              <p className="text-xs text-slate-400">
+                Data antrean di database masih kosong untuk {isToday ? 'hari ini' : `tanggal ${meta.tanggal || selectedDate}`}.
+              </p>
+            </div>
+          ) : filteredQueues.length === 0 ? (
+            <div className="p-10 text-center text-slate-400 space-y-3">
+              <span className="material-symbols-outlined text-4xl text-slate-500">search_off</span>
+              <p className="text-sm font-bold text-white uppercase">Tidak Ada Hasil Pencarian</p>
+              <p className="text-xs text-slate-400">
+                Tidak ada antrean yang cocok dengan filter atau kata kunci Anda.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('semua');
+                }}
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-headline font-bold uppercase tracking-wider cursor-pointer"
+              >
+                Reset Filter
+              </button>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -203,7 +251,7 @@ export default function CustomerAntreanView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5 text-slate-200">
-                  {queueData.map((q) => (
+                  {filteredQueues.map((q) => (
                     <tr key={`${q.nomor}-${q.blok}`} className={q.is_mine ? 'bg-blue-500/10' : ''}>
                       <td className="px-5 py-3.5 font-headline font-black text-white">
                         {q.nomor} {q.is_mine && <span className="ml-1 text-[10px] text-blue-300">(Anda)</span>}

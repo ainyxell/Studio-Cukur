@@ -100,7 +100,7 @@ export default function CustomerPricelistView({ onNavigateToBooking }: CustomerP
                   {/* Services list */}
                   <div
                     className={`space-y-2.5 sm:space-y-3 ${isScrollable
-                      ? 'max-h-none sm:max-h-[380px] overflow-visible sm:overflow-y-auto pr-0 sm:pr-1.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.25)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-black/20 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/25 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/45'
+                      ? 'max-h-none sm:max-h-[395px] overflow-visible sm:overflow-y-auto -mx-2.5 px-2.5 -mt-2 pt-2 pb-2.5 sm:-mx-3 sm:px-3 sm:-mt-2.5 sm:pt-2.5 sm:pb-3 sm:pr-3.5 scroll-py-3 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.25)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-black/20 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/25 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/45'
                       : ''
                       }`}
                   >
