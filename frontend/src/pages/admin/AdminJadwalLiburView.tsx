@@ -419,9 +419,9 @@ export default function AdminJadwalLiburView() {
       )}
 
       {/* Top 2 Columns: Status Penerimaan & Atur Libur Khusus */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
         {/* Card 1: GERBANG ANTREAN / STATUS PENERIMAAN SAAT INI */}
-        <div className="lg:col-span-5 metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-5 text-white">
+        <div className="lg:col-span-5 h-full flex flex-col justify-between metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-5 text-white">
           <div>
             <span className="block text-[10px] font-headline font-bold uppercase tracking-widest text-slate-400">
               GERBANG ANTREAN
@@ -540,7 +540,7 @@ export default function AdminJadwalLiburView() {
         <form
           noValidate
           onSubmit={handleApplyHoliday}
-          className="lg:col-span-7 metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-4 text-white"
+          className="lg:col-span-7 h-full metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-4 text-white"
         >
           <div>
             <span className="block text-[10px] font-headline font-bold uppercase tracking-widest text-slate-400">
