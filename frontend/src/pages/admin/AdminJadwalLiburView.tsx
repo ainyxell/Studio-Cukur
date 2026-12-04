@@ -456,7 +456,7 @@ export default function AdminJadwalLiburView() {
       {/* Top 2 Columns: Status Penerimaan & Atur Libur Khusus */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Card 1: GERBANG ANTREAN / STATUS PENERIMAAN SAAT INI */}
-        <div className="lg:col-span-5 metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-5 text-white">
+        <div className="lg:col-span-5 lg:min-h-[468px] flex flex-col justify-between metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-5 text-white">
           <div>
             <span className="block text-[10px] font-headline font-bold uppercase tracking-widest text-slate-400">
               GERBANG ANTREAN
@@ -466,7 +466,7 @@ export default function AdminJadwalLiburView() {
             </h2>
           </div>
 
-          <div className="rounded-xl bg-[#101620] border border-white/10 p-4 space-y-3">
+          <div className="rounded-xl bg-[#101620] border border-white/10 p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-headline font-bold text-xs sm:text-sm text-white">
@@ -542,7 +542,7 @@ export default function AdminJadwalLiburView() {
             </div>
 
             <div className="rounded-xl bg-[#101620] border border-white/10 divide-y divide-white/5 text-xs">
-              <div className="px-4 py-3 flex items-center justify-between gap-2">
+              <div className="px-4 py-3.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 font-headline font-bold text-white">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
                   <span>RABU – SABTU</span>
@@ -557,7 +557,7 @@ export default function AdminJadwalLiburView() {
                 </div>
               </div>
               {['MINGGU', 'SENIN', 'SELASA'].map((dayName) => (
-                <div key={dayName} className="px-4 py-2.5 flex items-center justify-between gap-2 text-slate-300">
+                <div key={dayName} className="px-4 py-3 flex items-center justify-between gap-2 text-slate-300">
                   <div className="flex items-center gap-2.5 font-headline font-bold text-slate-200">
                     <span className="w-2 h-2 rounded-full bg-slate-500" />
                     <span>{dayName}</span>
