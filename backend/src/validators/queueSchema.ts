@@ -41,6 +41,9 @@ export const manualQueueSchema = z
   })
   .refine((d) => !(d.customer_id !== undefined && d.no_whatsapp !== undefined), {
     message: 'no_whatsapp hanya untuk walk-in tanpa akun',
+  })
+  .refine((d) => !(d.nama !== undefined && !d.no_whatsapp), {
+    message: 'Nomor WhatsApp wajib diisi untuk antrean walk-in',
   });
 
 export const statusSchema = z.object({

@@ -135,6 +135,23 @@ export default function AdminLiveAntreanView() {
       setManualError('Lengkapi nama pelanggan, layanan, dan blok waktu.');
       return;
     }
+    const rawWa = manualForm.no_whatsapp.trim();
+    if (!rawWa) {
+      setManualError('Nomor WhatsApp wajib diisi.');
+      return;
+    }
+    const waDigits = rawWa.replace(/[\s\-()+]/g, '');
+    const normalizedWa = waDigits.startsWith('62')
+      ? waDigits
+      : waDigits.startsWith('0')
+        ? `62${waDigits.slice(1)}`
+        : waDigits.startsWith('8')
+          ? `62${waDigits}`
+          : waDigits;
+    if (!/^\d+$/.test(waDigits) || !/^628\d{8,12}$/.test(normalizedWa)) {
+      setManualError('Format nomor WhatsApp tidak valid (contoh: 081234567890).');
+      return;
+    }
     setManualSubmitting(true);
     try {
       await api.post('/queues/manual', {
@@ -142,7 +159,7 @@ export default function AdminLiveAntreanView() {
         blok: Number(manualForm.blok),
         treatment_id: manualForm.treatment_id,
         nama: manualForm.nama.trim(),
-        ...(manualForm.no_whatsapp.trim() ? { no_whatsapp: manualForm.no_whatsapp.trim() } : {}),
+        no_whatsapp: rawWa,
       });
       setManualSubmitting(false);
       setShowManualModal(false);
@@ -602,7 +619,7 @@ export default function AdminLiveAntreanView() {
                 />
               </div>
               <div>
-                <label className="block font-bold uppercase text-slate-300 mb-1">No. WhatsApp (Opsional)</label>
+                <label className="block font-bold uppercase text-slate-300 mb-1">No. WhatsApp</label>
                 <input
                   type="tel"
                   value={manualForm.no_whatsapp}
