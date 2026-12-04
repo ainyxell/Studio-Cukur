@@ -287,18 +287,13 @@ export default function AdminPortal({
                     </span>
                     <span className={sidebarCollapsed ? 'lg:hidden' : ''}>{item.label}</span>
                   </div>
-                  <div className={`flex items-center gap-2 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
-                    {item.badge && !isActive && (
+                  {item.badge && !isActive && (
+                    <div className={`flex items-center gap-2 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
                       <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40">
                         {item.badge}
                       </span>
-                    )}
-                    {isActive ? (
-                      <span className="w-1.5 h-4 rounded-full bg-[#a7c9f8] shadow-[0_0_8px_#a7c9f8]"></span>
-                    ) : (
-                      <span className="w-1.5 h-1.5 rounded-full bg-transparent group-hover:bg-[#a7c9f8]/60 transition-colors"></span>
-                    )}
-                  </div>
+                    </div>
+                  )}
                   {sidebarCollapsed && item.badge && !isActive && (
                     <span className="hidden lg:block absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-300" />
                   )}

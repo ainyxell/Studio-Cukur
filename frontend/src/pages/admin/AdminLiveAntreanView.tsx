@@ -118,6 +118,19 @@ export default function AdminLiveAntreanView() {
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setManualError('');
+    if (!manualForm.tanggal) {
+      setManualError('Pilih tanggal antrean terlebih dahulu.');
+      return;
+    }
+    if (manualForm.tanggal < days[0].id) {
+      setManualError('Tanggal tidak boleh berada di masa lampau.');
+      return;
+    }
+    const availableSlots = slots.filter((s) => s.status === 'tersedia');
+    if (availableSlots.length === 0) {
+      setManualError('Semua blok waktu pada tanggal tersebut sudah penuh atau tidak tersedia.');
+      return;
+    }
     if (!manualForm.nama.trim() || !manualForm.treatment_id || !manualForm.blok) {
       setManualError('Lengkapi nama pelanggan, layanan, dan blok waktu.');
       return;

@@ -98,6 +98,7 @@ export default function AdminJadwalLiburView() {
 
   // Modal Edit Libur
   const [editingItem, setEditingItem] = useState<ClosedDateItem | null>(null);
+  const [editTanggal, setEditTanggal] = useState('');
   const [editJenis, setEditJenis] = useState<JenisTutup>('Manual');
   const [editKeterangan, setEditKeterangan] = useState('');
   const [editBannerAktif, setEditBannerAktif] = useState(true);
@@ -309,6 +310,7 @@ export default function AdminJadwalLiburView() {
 
   const openEditModal = (item: ClosedDateItem) => {
     setEditingItem(item);
+    setEditTanggal(item.tanggal);
     setEditJenis(item.jenis);
     setEditKeterangan(item.keterangan);
     setEditBannerAktif(item.banner_aktif !== false);
@@ -318,7 +320,33 @@ export default function AdminJadwalLiburView() {
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem) return;
+
+    if (!editTanggal) {
+      setEditError('Pilih tanggal libur terlebih dahulu.');
+      return;
+    }
+    if (!isValidYyyyMmDd(editTanggal)) {
+      setEditError('Format tanggal libur tidak valid.');
+      return;
+    }
+    if (editTanggal < todayStr) {
+      setEditError('Tanggal libur tidak boleh berada di masa lampau.');
+      return;
+    }
+    if (editTanggal > maxDateStr) {
+      setEditError(`Tanggal libur tidak masuk akal (maksimal 2 tahun ke depan, s.d. ${formatTanggalPendek(maxDateStr)}).`);
+      return;
+    }
+    if (editTanggal !== editingItem.tanggal && closedDates.some((d) => d.tanggal === editTanggal)) {
+      setEditError(`Tanggal ${formatTanggalPendek(editTanggal)} sudah ditetapkan sebagai hari libur.`);
+      return;
+    }
+
     const cleanKet = editKeterangan.trim();
+    if (!cleanKet) {
+      setEditError('Keterangan libur wajib diisi.');
+      return;
+    }
     if (cleanKet.length < 3) {
       setEditError('Keterangan minimal 3 karakter.');
       return;
@@ -326,16 +354,23 @@ export default function AdminJadwalLiburView() {
     setEditSubmitting(true);
     setEditError('');
     try {
+      const dateChanged = editTanggal !== editingItem.tanggal;
       await api.post('/queues/operational', {
-        tanggal: editingItem.tanggal,
+        tanggal: editTanggal,
         buka: false,
-        perbarui: true,
+        ...(dateChanged ? {} : { perbarui: true }),
         jenis: editJenis,
         keterangan: cleanKet,
         banner_aktif: editBannerAktif,
       });
+      if (dateChanged) {
+        await api.post('/queues/operational', {
+          tanggal: editingItem.tanggal,
+          buka: true,
+        });
+      }
       setNotice({
-        message: `Jadwal libur ${formatTanggalPendek(editingItem.tanggal)} berhasil diperbarui.`,
+        message: `Jadwal libur ${formatTanggalPendek(editTanggal)} berhasil diperbarui.`,
         variant: 'success',
       });
       setEditingItem(null);
@@ -419,9 +454,9 @@ export default function AdminJadwalLiburView() {
       )}
 
       {/* Top 2 Columns: Status Penerimaan & Atur Libur Khusus */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Card 1: GERBANG ANTREAN / STATUS PENERIMAAN SAAT INI */}
-        <div className="lg:col-span-5 h-full flex flex-col justify-between metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-5 text-white">
+        <div className="lg:col-span-5 metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-5 text-white">
           <div>
             <span className="block text-[10px] font-headline font-bold uppercase tracking-widest text-slate-400">
               GERBANG ANTREAN
@@ -540,7 +575,7 @@ export default function AdminJadwalLiburView() {
         <form
           noValidate
           onSubmit={handleApplyHoliday}
-          className="lg:col-span-7 h-full metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-4 text-white"
+          className="lg:col-span-7 metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-4 text-white"
         >
           <div>
             <span className="block text-[10px] font-headline font-bold uppercase tracking-widest text-slate-400">
@@ -838,6 +873,18 @@ export default function AdminJadwalLiburView() {
             )}
 
             <form noValidate onSubmit={handleSaveEdit} className="space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold uppercase text-slate-300 mb-1">Tanggal Libur</label>
+                <input
+                  type="date"
+                  min={todayStr}
+                  max={maxDateStr}
+                  value={editTanggal}
+                  onChange={(e) => setEditTanggal(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg bg-[#0f141c] border border-white/15 text-white"
+                />
+              </div>
+
               <div>
                 <label className="block font-bold uppercase text-slate-300 mb-1">Kategori</label>
                 <select

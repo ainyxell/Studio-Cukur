@@ -103,22 +103,34 @@ export default function AdminLayananProdukView() {
 
     const cleanName = form.nama_treatment.trim();
     const cleanDesc = form.deskripsi.trim();
-    const hargaNum = Number(form.harga);
-    const durasiNum = Number(form.durasi);
+    const hargaRaw = form.harga.trim();
+    const durasiRaw = form.durasi.trim();
+
+    if (!cleanName || !cleanDesc || !hargaRaw || !durasiRaw) {
+      setModalError('Semua kolom wajib diisi.');
+      return;
+    }
+
+    const hargaNum = Number(hargaRaw);
+    const durasiNum = Number(durasiRaw);
 
     if (cleanName.length < 2) {
-      setModalError('Nama layanan wajib diisi minimal 2 karakter.');
+      setModalError('Nama layanan minimal 2 karakter.');
       return;
     }
-    if (!cleanDesc) {
-      setModalError('Deskripsi layanan wajib diisi.');
+    if (!Number.isFinite(hargaNum) || hargaNum < 0) {
+      setModalError('Harga tidak boleh bernilai negatif dan harus berupa angka yang valid.');
       return;
     }
-    if (form.harga.trim() === '' || !Number.isFinite(hargaNum) || hargaNum < 1 || hargaNum > 1000000) {
-      setModalError('Harga harus berupa angka valid antara Rp 1 sampai Rp 1.000.000.');
+    if (hargaNum < 1 || hargaNum > 1000000) {
+      setModalError('Harga harus antara Rp 1 sampai Rp 1.000.000.');
       return;
     }
-    if (form.durasi.trim() === '' || !Number.isInteger(durasiNum) || durasiNum < 10 || durasiNum > 180) {
+    if (!Number.isFinite(durasiNum) || durasiNum < 0) {
+      setModalError('Durasi tidak boleh bernilai negatif dan harus berupa angka yang valid.');
+      return;
+    }
+    if (!Number.isInteger(durasiNum) || durasiNum < 10 || durasiNum > 180) {
       setModalError('Durasi harus berupa angka bulat antara 10 sampai 180 menit.');
       return;
     }
