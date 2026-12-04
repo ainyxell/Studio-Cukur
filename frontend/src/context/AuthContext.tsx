@@ -15,7 +15,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children, onNavigate }: { children: ReactNode; onNavigate: (page: string) => void }) {
-    const [user, setUser] = useState<UserAccount | null>(null);
+    const [user, setUser] = useState<UserAccount | null>(getActiveUser);
     const [loading, setLoading] = useState(true);
 
     // Cek sesi saat halaman dimuat via GET /auth/me
@@ -36,11 +36,6 @@ export function AuthProvider({ children, onNavigate }: { children: ReactNode; on
 
     useEffect(() => {
         refresh();
-        const handleFocus = () => {
-            refresh();
-        };
-        window.addEventListener('focus', handleFocus);
-        return () => window.removeEventListener('focus', handleFocus);
     }, [refresh]);
 
     // Dengarkan event 401 dari interceptor axios: bersihkan sesi dan arahkan ke login

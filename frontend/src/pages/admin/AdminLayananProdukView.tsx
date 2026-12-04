@@ -1,103 +1,66 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
-import { kategoriLayanan } from '../../lib/kategori';
+import { useAuth } from '../../context/AuthContext';
+import { kategoriLayanan, type KategoriLayanan } from '../../lib/kategori';
 
-interface TreatmentItem {
-  id: string;
-  name: string;
-  category: string;
-  categoryLabel: string;
-  duration: string;
-  price: number;
-  active: boolean;
-  desc: string;
-  icon: string;
-}
-
-interface ApiTreatment {
+interface Treatment {
   id: string;
   nama_treatment: string;
-  deskripsi?: string;
+  deskripsi: string;
   harga: number;
   durasi: number;
   is_active: boolean;
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  haircut: 'Haircut',
-  keratin: 'Keratin Service',
-  perm: 'Perm Service',
-  lainnya: 'Lainnya',
-};
+const CATEGORY_FILTERS: Array<{ id: 'SEMUA' | KategoriLayanan; label: string }> = [
+  { id: 'SEMUA', label: 'Semua' },
+  { id: 'HAIRCUT', label: 'Haircut' },
+  { id: 'KERATIN SERVICE', label: 'Keratin' },
+  { id: 'PERM SERVICE', label: 'Perm' },
+];
 
-const categoryKey = (name: string): string => {
-  const kategori = kategoriLayanan(name);
-  if (kategori === 'HAIRCUT') return 'haircut';
-  if (kategori === 'KERATIN SERVICE') return 'keratin';
-  if (kategori === 'PERM SERVICE') return 'perm';
-  return 'lainnya';
-};
-
-const toItem = (t: ApiTreatment): TreatmentItem => {
-  const category = categoryKey(t.nama_treatment);
-  return {
-    id: String(t.id),
-    name: t.nama_treatment,
-    category,
-    categoryLabel: CATEGORY_LABELS[category] || 'Lainnya',
-    duration: `${t.durasi} Menit`,
-    price: Number(t.harga),
-    active: Boolean(t.is_active),
-    desc: t.deskripsi || '',
-    icon: 'content_cut',
-  };
-};
-
-const parseDuration = (value: string): number => {
-  const n = parseInt(String(value).replace(/[^0-9]/g, ''), 10);
-  return Number.isFinite(n) && n > 0 ? n : 30;
-};
+function formatCategoryLabel(cat: KategoriLayanan): string {
+  switch (cat) {
+    case 'HAIRCUT':
+      return 'Haircut';
+    case 'KERATIN SERVICE':
+      return 'Keratin Service';
+    case 'PERM SERVICE':
+      return 'Perm Service';
+    default:
+      return 'Layanan Lainnya';
+  }
+}
 
 export default function AdminLayananProdukView() {
-  const [treatments, setTreatments] = useState<TreatmentItem[]>([]);
+  const { user } = useAuth();
+  const canManage = String(user?.role || '').toLowerCase() === 'admin';
+
+  const [treatments, setTreatments] = useState<Treatment[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<'SEMUA' | KategoriLayanan>('SEMUA');
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [searchTreatment, setSearchTreatment] = useState('');
-  const [showForm, setShowForm] = useState(false);
-
-  // Editing state for Treatment
-  const [editingTreatmentId, setEditingTreatmentId] = useState<string | null>(null);
-  const [tName, setTName] = useState('');
-  const [tDuration, setTDuration] = useState('30 Menit');
-  const [tPrice, setTPrice] = useState('45000');
-  const [tStatus, setTStatus] = useState('aktif');
-  const [tDesc, setTDesc] = useState('');
+  const [error, setError] = useState('');
+  const [showModal, setShowModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<Treatment | null>(null);
+  const [form, setForm] = useState({
+    nama_treatment: '',
+    deskripsi: '',
+    harga: '',
+    durasi: '',
+  });
   const [submitting, setSubmitting] = useState(false);
-
-  // Error handling state for Treatment
-  const [treatmentError, setTreatmentError] = useState<string | null>(null);
-
-  // Toast state
-  const [toast, setToast] = useState<string | null>(null);
-
-  const treatmentFormRef = useRef<HTMLDivElement>(null);
-
-  const showToast = (message: string) => {
-    setToast(message);
-    setTimeout(() => {
-      setToast(null);
-    }, 3000);
-  };
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ message: string; variant: 'success' | 'danger' } | null>(null);
 
   const fetchTreatments = useCallback(async () => {
     setLoading(true);
-    setLoadError('');
+    setError('');
     try {
       const res = await api.get('/treatments', { params: { is_active: 'all' } });
-      const items = Array.isArray(res.data?.data) ? res.data.data : [];
-      setTreatments(items.map(toItem));
+      setTreatments(Array.isArray(res.data?.data) ? res.data.data : []);
     } catch (err: any) {
-      setLoadError(err.response?.data?.message || 'Gagal memuat daftar layanan.');
+      setError(err.response?.data?.message || 'Gagal memuat daftar layanan.');
       setTreatments([]);
     } finally {
       setLoading(false);
@@ -108,468 +71,376 @@ export default function AdminLayananProdukView() {
     fetchTreatments();
   }, [fetchTreatments]);
 
-  // ================= TREATMENT CRUD =================
-  const handleOpenCreateForm = () => {
-    handleResetTreatmentForm();
-    setShowForm(true);
-    setTimeout(() => {
-      treatmentFormRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }, 50);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const openAdd = () => {
+    setEditingItem(null);
+    setForm({ nama_treatment: '', deskripsi: '', harga: '', durasi: '' });
+    setShowModal(true);
   };
 
-  const handleEditTreatment = (item: TreatmentItem) => {
-    setShowForm(true);
-    setEditingTreatmentId(item.id);
-    setTName(item.name);
-    setTDuration(item.duration);
-    setTPrice(item.price.toString());
-    setTStatus(item.active ? 'aktif' : 'nonaktif');
-    setTDesc(item.desc || '');
-
-    setTimeout(() => {
-      treatmentFormRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }, 50);
-    showToast(`Memuat data "${item.name}" ke panel editor`);
+  const openEdit = (item: Treatment) => {
+    setEditingItem(item);
+    setForm({
+      nama_treatment: item.nama_treatment,
+      deskripsi: item.deskripsi || '',
+      harga: String(item.harga),
+      durasi: String(item.durasi),
+    });
+    setShowModal(true);
   };
 
-  const handleResetTreatmentForm = () => {
-    setShowForm(false);
-    setEditingTreatmentId(null);
-    setTName('');
-    setTDuration('30 Menit');
-    setTPrice('45000');
-    setTStatus('aktif');
-    setTDesc('');
-    setTreatmentError(null);
-  };
-
-  const handleToggleActive = async (item: TreatmentItem) => {
-    setTreatmentError(null);
-    try {
-      await api.patch(`/treatments/${item.id}`, { is_active: !item.active });
-      if (editingTreatmentId === item.id) {
-        handleResetTreatmentForm();
-      }
-      await fetchTreatments();
-      showToast(
-        `Layanan "${item.name}" ${item.active ? 'dinonaktifkan' : 'diaktifkan'}`
-      );
-    } catch (err: any) {
-      setTreatmentError(
-        err.response?.data?.message || 'Gagal mengubah status layanan.'
-      );
-    }
-  };
-
-  const handleSaveTreatment = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedName = tName.trim();
-    if (!trimmedName) {
-      setTreatmentError('Nama layanan treatment wajib diisi.');
-      return;
-    }
-
-    // Cek duplikasi di database (case-insensitive)
-    const isDuplicate = treatments.some(
-      (t) => t.name.toLowerCase() === trimmedName.toLowerCase() && t.id !== editingTreatmentId
-    );
-    if (isDuplicate) {
-      setTreatmentError(`Treatment "${trimmedName}" sudah ada di database. Harap gunakan nama lain.`);
-      return;
-    }
-    setTreatmentError(null);
+    setError('');
     setSubmitting(true);
-
     try {
       const payload = {
-        nama_treatment: trimmedName,
-        deskripsi: tDesc.trim() || 'Layanan pangkas profesional Studio Cukur.',
-        harga: Number(tPrice) || 0,
-        durasi: parseDuration(tDuration),
-        ...(editingTreatmentId ? { is_active: tStatus === 'aktif' } : {}),
+        nama_treatment: form.nama_treatment.trim(),
+        deskripsi: form.deskripsi.trim(),
+        harga: Number(form.harga),
+        durasi: Number(form.durasi),
       };
-
-      if (editingTreatmentId) {
-        await api.patch(`/treatments/${editingTreatmentId}`, payload);
-        showToast(`Data "${trimmedName}" berhasil diperbarui`);
+      if (editingItem) {
+        await api.patch(`/treatments/${editingItem.id}`, payload);
       } else {
-        const created = await api.post('/treatments', payload);
-        const newId = created.data?.data?.id;
-        if (tStatus !== 'aktif' && newId) {
-          await api.patch(`/treatments/${newId}`, { is_active: false });
-        }
-        showToast('Treatment baru berhasil disimpan ke katalog');
+        await api.post('/treatments', payload);
       }
-
-      await fetchTreatments();
-      handleResetTreatmentForm();
-    } catch (err: any) {
-      setTreatmentError(
-        err.response?.data?.message || 'Gagal menyimpan layanan.'
-      );
-    } finally {
       setSubmitting(false);
+      setShowModal(false);
+      await fetchTreatments();
+    } catch (err: any) {
+      setSubmitting(false);
+      setError(err.response?.data?.message || 'Gagal menyimpan layanan.');
     }
   };
 
-  const filteredTreatments = treatments.filter((t) => {
-    const keyword = searchTreatment.toLowerCase();
-    return (
-      t.name.toLowerCase().includes(keyword) ||
-      t.categoryLabel.toLowerCase().includes(keyword) ||
-      t.desc.toLowerCase().includes(keyword)
-    );
-  });
+  const handleToggleActive = async (item: Treatment) => {
+    const nextActive = !Boolean(item.is_active);
+    setError('');
+    setNotice(null);
+    setTogglingId(item.id);
+    try {
+      await api.patch(`/treatments/${item.id}`, { is_active: nextActive });
+      await fetchTreatments();
+      setNotice({
+        message: nextActive
+          ? `Layanan "${item.nama_treatment}" berhasil diaktifkan.`
+          : `Layanan "${item.nama_treatment}" berhasil dinonaktifkan.`,
+        variant: nextActive ? 'success' : 'danger',
+      });
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Gagal mengubah status layanan.');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const filteredTreatments = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return treatments.filter((t) => {
+      const cat = kategoriLayanan(t.nama_treatment);
+      if (categoryFilter !== 'SEMUA' && cat !== categoryFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [t.nama_treatment, t.deskripsi, formatCategoryLabel(cat)]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [treatments, searchQuery, categoryFilter]);
 
   return (
-    <div className="w-full bg-transparent flex-grow pb-16">
-      {/* Toast Notification with Smooth Slide & Glow */}
-      {toast && (
-        <div className="fixed bottom-6 right-8 px-5 py-3.5 rounded-2xl bg-[#1c2432]/95 border border-[#a7c9f8]/40 shadow-[0_10px_30px_rgba(0,0,0,0.5),0_0_20px_rgba(167,201,248,0.25)] text-white font-headline text-xs font-bold uppercase tracking-wider z-50 flex items-center gap-3 backdrop-blur-md animate-fadeSlide">
-          <span className="material-symbols-outlined text-[#a7c9f8] text-[20px]">check_circle</span>
-          <span>{toast}</span>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-widest text-slate-600">
+            MASTER KATALOG
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-neutral-900 font-headline">
+            KATALOG LAYANAN
+          </h1>
+        </div>
+        {canManage && (
+          <button
+            type="button"
+            onClick={openAdd}
+            className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 flex items-center gap-1.5 self-start sm:self-auto"
+          >
+            <span className="material-symbols-outlined text-[16px]">add</span>
+            <span>Tambah Layanan</span>
+          </button>
+        )}
+      </div>
+
+      {notice && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+            notice.variant === 'danger'
+              ? 'bg-[#2b151a]/95 border-[#d68894]/40 text-rose-200'
+              : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+          }`}
+        >
+          <span>{notice.message}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className={`cursor-pointer ${
+              notice.variant === 'danger' ? 'text-rose-300 hover:text-white' : 'text-emerald-400 hover:text-white'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[16px]">close</span>
+          </button>
         </div>
       )}
 
-      <div className="p-6 lg:p-10 space-y-8 max-w-[1440px]">
-        {/* Top Header / Context Header (on light metallic background) */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-black/10">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-headline font-bold uppercase tracking-widest text-slate-700">
-              <span>KATALOG MASTER DATA</span>
-            </div>
-            <h1 className="mt-1 text-3xl sm:text-4xl font-black uppercase tracking-tight text-neutral-900 font-headline">
-              KATALOG LAYANAN
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm font-medium text-slate-700 max-w-2xl leading-relaxed">
-              Pengecekan dan pengaturan tambah, edit, serta aktif/nonaktif layanan treatment barbershop.
-            </p>
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs">
+          {error}
+        </div>
+      )}
+
+      <div className="metallic-glass rounded-2xl overflow-hidden bg-[#1c2432]/95 border border-white/15 shadow-2xl">
+        {/* Toolbar Search & Filter Kategori */}
+        <div className="px-5 py-4 border-b border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <span className="material-symbols-outlined text-[18px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
+              search
+            </span>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari nama layanan atau deskripsi..."
+              className="w-full h-9 pl-9 pr-9 rounded-xl bg-[#101620] border border-white/15 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#9cb4cc]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Hapus pencarian"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer p-0.5"
+              >
+                <span className="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleOpenCreateForm}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#131922] hover:bg-[#1c2432] text-white font-headline text-xs uppercase tracking-wider font-black border border-white/10 shadow-md transition-all duration-200 hover:scale-[1.03] active:scale-95 hover:shadow-[0_10px_25px_rgba(0,0,0,0.25)] cursor-pointer shrink-0"
-          >
-            <span className="material-symbols-outlined text-[18px]">add</span>
-            <span>TAMBAH LAYANAN</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CATEGORY_FILTERS.map((opt) => {
+                const active = categoryFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setCategoryFilter(opt.id)}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-headline font-bold uppercase tracking-wider transition-all cursor-pointer border ${
+                      active
+                        ? 'bg-[#7b92ad]/30 text-white border-[#a4b8ce] shadow-[0_0_10px_rgba(156,180,204,0.35)]'
+                        : 'bg-[#101620] text-slate-300 border-white/10 hover:border-white/25 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-xs text-slate-400 shrink-0">
+              {filteredTreatments.length !== treatments.length
+                ? `${filteredTreatments.length} dari ${treatments.length} layanan`
+                : `${treatments.length} layanan`}
+            </span>
+          </div>
         </div>
 
-        {/* ================= TABLE: DAFTAR TREATMENT ================= */}
-        <div className="relative rounded-2xl p-6 sm:p-7 shadow-2xl overflow-hidden metallic-glass bg-[#1c2432]/95 border border-white/20 transition-all duration-300 hover:border-[#a7c9f8]/40 hover:shadow-[0_20px_45px_rgba(0,0,0,0.4),0_0_24px_rgba(167,201,248,0.15)] group">
-          <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-5">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#232d3b] border border-white/15 flex items-center justify-center text-[#a7c9f8] shadow-sm group-hover:scale-105 transition-transform duration-200">
-                <span className="material-symbols-outlined text-[19px]">content_cut</span>
-              </div>
-              <div>
-                <span className="font-headline text-[10px] uppercase tracking-widest text-[#9cb4cc] font-bold block">
-                  DATA LAYANAN
-                </span>
-                <h2 className="font-headline font-black text-sm text-white tracking-wide">
-                  DAFTAR TREATMENT ({filteredTreatments.length})
-                </h2>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#131922] border border-white/10 text-xs text-slate-300 w-full sm:w-64 shadow-inner focus-within:border-[#a7c9f8] focus-within:ring-2 focus-within:ring-[#a7c9f8]/30 focus-within:scale-[1.015] focus-within:shadow-[0_0_15px_rgba(167,201,248,0.25)] hover:border-white/20 transition-all duration-200">
-                <span className="material-symbols-outlined text-slate-400 text-[18px]">search</span>
-                <input
-                  type="text"
-                  value={searchTreatment}
-                  onChange={(e) => setSearchTreatment(e.target.value)}
-                  placeholder="Cari treatment..."
-                  className="bg-transparent border-none outline-none text-xs w-full text-white placeholder:text-slate-500"
-                />
-              </div>
-            </div>
+        {loading ? (
+          <div className="p-8 text-center text-slate-400 text-sm">Memuat layanan dari database...</div>
+        ) : treatments.length === 0 ? (
+          <div className="p-10 text-center text-slate-400 space-y-1">
+            <p className="text-sm font-bold text-white uppercase">Belum Ada Layanan di Database</p>
+            <p className="text-xs">Klik "Tambah Layanan" untuk memasukkan layanan pertama.</p>
           </div>
-
-          <div className="overflow-x-auto max-h-80 overflow-y-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="text-[11px] font-headline uppercase tracking-wider text-[#9cb4cc] border-b border-white/10">
-                  <th className="py-3 px-4 font-bold">NAMA LAYANAN</th>
-                  <th className="py-3 px-4 font-bold text-center">DURASI</th>
-                  <th className="py-3 px-4 font-bold text-right">TARIF (RP)</th>
-                  <th className="py-3 px-4 font-bold text-center">STATUS</th>
-                  <th className="py-3 px-4 font-bold text-right">AKSI</th>
+        ) : filteredTreatments.length === 0 ? (
+          <div className="p-10 text-center text-slate-400 space-y-3">
+            <p className="text-sm font-bold text-white uppercase">Tidak Ada Layanan yang Cocok</p>
+            <p className="text-xs">Ubah kata kunci pencarian atau pilih kategori lain.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setCategoryFilter('SEMUA');
+              }}
+              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-headline font-bold uppercase tracking-wider cursor-pointer"
+            >
+              Reset Filter
+            </button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto max-h-[480px] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(156,180,204,0.4)_transparent]">
+            <table className="w-full text-left text-xs sm:text-sm text-slate-200">
+              <thead className="sticky top-0 z-10 bg-[#141b25] text-[10px] uppercase tracking-wider text-slate-400 border-b border-white/10">
+                <tr>
+                  <th className="px-5 py-3.5">Nama Layanan</th>
+                  <th className="px-4 py-3.5 text-center">Durasi</th>
+                  <th className="px-4 py-3.5 text-right">Tarif (Rp)</th>
+                  <th className="px-4 py-3.5 text-center">Status</th>
+                  {canManage && <th className="px-5 py-3.5 text-right">Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {loading ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 px-4 text-center text-slate-400">
-                      Memuat layanan dari database...
-                    </td>
-                  </tr>
-                ) : loadError ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 px-4 text-center text-rose-300">
-                      {loadError}
-                    </td>
-                  </tr>
-                ) : filteredTreatments.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 px-4 text-center text-slate-400">
-                      Belum ada layanan yang cocok.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredTreatments.map((item) => (
-                  <tr key={item.id} className="hover:bg-white/10 hover:shadow-inner transition-all duration-150 group/row">
-                    <td className="py-3.5 px-4">
-                      <div>
-                        <div className="font-headline font-bold text-sm text-white group-hover/row:text-[#a7c9f8] transition-colors">{item.name}</div>
-                        <span className="text-[11px] text-slate-400">{item.categoryLabel}</span>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="px-2.5 py-1 rounded-full bg-[#131922] text-slate-300 border border-white/10 text-[11px] font-medium">
-                        {item.duration}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <span className="font-headline font-black text-sm text-white tabular-nums">
-                        Rp {item.price.toLocaleString('id-ID')}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-headline font-bold uppercase tracking-wider border ${item.active
-                          ? 'bg-emerald-500/10 text-emerald-300 border-emerald-400/30'
-                          : 'bg-slate-800 text-slate-400 border-slate-700'
-                          }`}
-                      >
+                {filteredTreatments.map((t) => {
+                  const categoryName = formatCategoryLabel(kategoriLayanan(t.nama_treatment));
+                  return (
+                    <tr key={t.id} className="group hover:bg-white/10 transition-colors">
+                      <td className="px-5 py-4">
+                        <div className="font-headline font-black text-xs sm:text-sm uppercase text-white group-hover:text-[#9cb4cc] transition-colors">
+                          {t.nama_treatment}
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">{categoryName}</div>
+                      </td>
+                      <td className="px-4 py-4 text-center whitespace-nowrap">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#101620] border border-white/10 text-[11px] font-semibold text-slate-200 tabular-nums">
+                          {t.durasi} Menit
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-right font-headline font-black text-white tabular-nums whitespace-nowrap">
+                        Rp {Number(t.harga).toLocaleString('id-ID')}
+                      </td>
+                      <td className="px-4 py-4 text-center whitespace-nowrap">
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${item.active ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
-                            }`}
-                        />
-                        {item.active ? 'AKTIF' : 'NONAKTIF'}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="inline-flex items-center gap-2 justify-end">
-                        <button
-                          type="button"
-                          onClick={() => handleEditTreatment(item)}
-                          className="p-1.5 rounded-lg bg-white/10 hover:bg-white text-slate-300 hover:text-neutral-900 transition-all duration-200 cursor-pointer shadow-sm hover:scale-110 active:scale-90"
-                          title="Edit Layanan"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleActive(item)}
-                          className={`p-1.5 rounded-lg transition-all duration-200 cursor-pointer border hover:scale-110 active:scale-90 ${
-                            item.active
-                              ? 'bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border-white/5 hover:border-rose-500/30'
-                              : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/20'
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-headline font-black uppercase tracking-wider border ${
+                            t.is_active
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                              : 'bg-slate-600/25 text-slate-300 border-white/15'
                           }`}
-                          title={item.active ? 'Nonaktifkan Layanan' : 'Aktifkan Layanan'}
                         >
-                          <span className="material-symbols-outlined text-[16px]">
-                            {item.active ? 'block' : 'check_circle'}
-                          </span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                  ))
-                )}
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              t.is_active ? 'bg-emerald-400' : 'bg-slate-400'
+                            }`}
+                          />
+                          <span>{t.is_active ? 'AKTIF' : 'NONAKTIF'}</span>
+                        </span>
+                      </td>
+                      {canManage && (
+                        <td className="px-5 py-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(t)}
+                              title="Edit Layanan"
+                              aria-label={`Edit ${t.nama_treatment}`}
+                              className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 hover:text-white inline-flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                            >
+                              <span className="material-symbols-outlined text-[17px]">edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={togglingId === t.id}
+                              onClick={() => handleToggleActive(t)}
+                              title={t.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                              aria-label={`${t.is_active ? 'Nonaktifkan' : 'Aktifkan'} ${t.nama_treatment}`}
+                              className={`w-9 h-9 rounded-xl border inline-flex items-center justify-center transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
+                                t.is_active
+                                  ? 'bg-white/10 hover:bg-[#9e3546]/35 border-white/10 hover:border-[#d68894]/40 text-slate-300 hover:text-rose-200'
+                                  : 'bg-white/10 hover:bg-emerald-500/25 border-white/10 hover:border-emerald-400/40 text-slate-300 hover:text-emerald-200'
+                              }`}
+                            >
+                              <span className="material-symbols-outlined text-[17px]">
+                                {t.is_active ? 'block' : 'check_circle'}
+                              </span>
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-        </div>
+        )}
+      </div>
 
-        {/* ================= FORM: REGISTRASI / EDIT TREATMENT ================= */}
-        {(showForm || editingTreatmentId) && (
-        <div
-          ref={treatmentFormRef}
-          className="relative rounded-2xl p-6 sm:p-7 shadow-2xl overflow-hidden metallic-glass bg-[#1c2432]/95 border border-white/20 transition-all duration-300 hover:border-[#a7c9f8]/40 hover:shadow-[0_20px_45px_rgba(0,0,0,0.4),0_0_24px_rgba(167,201,248,0.15)] group max-w-4xl"
-        >
-          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none" />
-
-          <div className="flex items-start justify-between pb-4 mb-5 border-b border-white/10">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#232d3b] text-[#a7c9f8] border border-white/15 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform duration-200">
-                <span className="material-symbols-outlined text-[19px]">content_cut</span>
-              </div>
-              <div>
-                <span className="font-headline text-[10px] uppercase tracking-wider text-[#a7c9f8] font-bold block">
-                  {editingTreatmentId ? 'EDIT TREATMENT' : 'TAMBAH TREATMENT BARU'}
-                </span>
-                <h3 className="font-headline font-black text-sm text-white">
-                  {editingTreatmentId ? 'Perbarui Data Treatment' : 'Registrasi Treatment ke Katalog'}
-                </h3>
-              </div>
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-2xl bg-[#1c2432] border border-white/20 p-6 text-white space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline font-black text-base uppercase">
+                {editingItem ? 'Edit Layanan' : 'Tambah Layanan Baru'}
+              </h3>
+              <button type="button" onClick={() => setShowModal(false)} className="text-slate-400 hover:text-white cursor-pointer">
+                <span className="material-symbols-outlined">close</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleResetTreatmentForm}
-              className="text-slate-400 hover:text-white transition-all duration-200 cursor-pointer p-1.5 rounded-xl hover:bg-white/10 hover:scale-110 active:scale-90"
-              title="Reset Form"
-            >
-              <span className="material-symbols-outlined text-[20px]">refresh</span>
-            </button>
-          </div>
 
-          <form onSubmit={handleSaveTreatment} className="space-y-4">
-            <div className="space-y-3.5">
+            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block font-headline text-[11px] uppercase tracking-wider text-slate-300 font-bold mb-1.5">
-                  NAMA TREATMENT
-                </label>
-
-                {/* Pesan Error dengan ! merah tepat di atas kotakan input */}
-                {treatmentError && (
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 mb-2 rounded-lg bg-rose-500/15 border border-rose-500/50 text-rose-300 text-xs font-medium animate-fadeSlide">
-                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-rose-500 text-white font-black text-[10px] shrink-0">
-                      !
-                    </span>
-                    <span>{treatmentError}</span>
-                  </div>
-                )}
-
+                <label className="block font-bold uppercase text-slate-300 mb-1">Nama Layanan</label>
+                <input
+                  type="text"
+                  required
+                  value={form.nama_treatment}
+                  onChange={(e) => setForm({ ...form, nama_treatment: e.target.value })}
+                  className="w-full h-10 px-3 rounded-lg bg-[#0f141c] border border-white/15 text-white"
+                />
+              </div>
+              <div>
+                <label className="block font-bold uppercase text-slate-300 mb-1">Deskripsi</label>
+                <textarea
+                  required
+                  rows={2}
+                  value={form.deskripsi}
+                  onChange={(e) => setForm({ ...form, deskripsi: e.target.value })}
+                  className="w-full p-3 rounded-lg bg-[#0f141c] border border-white/15 text-white"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold uppercase text-slate-300 mb-1">Harga (Rp)</label>
                   <input
-                    type="text"
-                    value={tName}
-                    onChange={(e) => {
-                      setTName(e.target.value);
-                      if (treatmentError) setTreatmentError(null);
-                    }}
-                    placeholder="Contoh: Beard Trim & Hot Towel"
-                    className={`w-full px-3.5 py-2.5 rounded-xl bg-[#131922] text-xs text-white font-body outline-none border shadow-inner placeholder:text-slate-500 transition-all duration-200 ${treatmentError
-                      ? 'border-rose-500 ring-2 ring-rose-500/30'
-                      : 'border-white/10 focus:border-[#a7c9f8] focus:ring-2 focus:ring-[#a7c9f8]/30 focus:shadow-[0_0_15px_rgba(167,201,248,0.2)]'
-                      }`}
+                    type="number"
+                    min={1}
+                    max={1000000}
+                    required
+                    value={form.harga}
+                    onChange={(e) => setForm({ ...form, harga: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg bg-[#0f141c] border border-white/15 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold uppercase text-slate-300 mb-1">Durasi (Menit)</label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={180}
+                    required
+                    value={form.durasi}
+                    onChange={(e) => setForm({ ...form, durasi: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg bg-[#0f141c] border border-white/15 text-white"
                   />
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-headline text-[11px] uppercase tracking-wider text-slate-300 font-bold mb-1.5">
-                    DURASI LAYANAN
-                  </label>
-                  <div>
-                    <input
-                      type="text"
-                      required
-                      value={tDuration}
-                      onChange={(e) => setTDuration(e.target.value)}
-                      placeholder="30 Menit"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] text-xs text-white font-body outline-none border border-white/10 shadow-inner placeholder:text-slate-500 transition-all duration-200 focus:border-[#a7c9f8] focus:ring-2 focus:ring-[#a7c9f8]/30"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block font-headline text-[11px] uppercase tracking-wider text-slate-300 font-bold mb-1.5">
-                    TARIF LAYANAN (RP)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-2.5 font-headline font-bold text-xs text-slate-400">
-                      Rp
-                    </span>
-                    <input
-                      type="number"
-                      required
-                      step="1000"
-                      value={tPrice}
-                      onChange={(e) => setTPrice(e.target.value)}
-                      placeholder="45000"
-                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#131922] text-sm font-headline font-bold text-white tabular-nums outline-none border border-white/10 shadow-inner placeholder:text-slate-500 transition-all duration-200 focus:border-[#a7c9f8] focus:ring-2 focus:ring-[#a7c9f8]/30"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-headline text-[11px] uppercase tracking-wider text-slate-300 font-bold mb-1.5">
-                    KATEGORI (OTOMATIS)
-                  </label>
-                  <div className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] text-xs text-slate-300 border border-white/10">
-                    {CATEGORY_LABELS[categoryKey(tName)] || 'Lainnya'}
-                  </div>
-                  <p className="mt-1 text-[10px] text-slate-400">
-                    Kategori mengikuti nama layanan.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block font-headline text-[11px] uppercase tracking-wider text-slate-300 font-bold mb-1.5">
-                    STATUS PUBLIKASI
-                  </label>
-                  <select
-                    value={tStatus}
-                    onChange={(e) => setTStatus(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] text-xs text-white font-body outline-none border border-white/10 shadow-inner cursor-pointer transition-all duration-200 focus:border-[#a7c9f8] focus:ring-2 focus:ring-[#a7c9f8]/30"
-                  >
-                    <option value="aktif">Aktif (Tampil di Booking &amp; Pricelist)</option>
-                    <option value="nonaktif">Nonaktif (Disembunyikan)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-headline text-[11px] uppercase tracking-wider text-slate-300 font-bold mb-1.5">
-                  DESKRIPSI RINGKAS
-                </label>
-                <textarea
-                  rows={2}
-                  value={tDesc}
-                  onChange={(e) => setTDesc(e.target.value)}
-                  placeholder="Penjelasan singkat layanan..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] text-xs text-white font-body outline-none border border-white/10 shadow-inner placeholder:text-slate-500 transition-all duration-200 focus:border-[#a7c9f8] focus:ring-2 focus:ring-[#a7c9f8]/30 resize-none"
-                />
-              </div>
-            </div>
-
-            <div className="pt-4 mt-2 border-t border-white/10 flex items-center justify-between gap-3">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-5 py-2.5 rounded-xl bg-white text-neutral-900 font-headline text-xs uppercase tracking-wider font-black hover:bg-slate-200 transition-all duration-200 shadow-md hover:shadow-[0_0_20px_rgba(255,255,255,0.4)] hover:scale-[1.03] active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                <span className="material-symbols-outlined text-[17px]">
-                  {editingTreatmentId ? 'save' : 'add'}
-                </span>
-                <span>
-                  {submitting
-                    ? 'MENYIMPAN...'
-                    : editingTreatmentId
-                      ? 'SIMPAN PERUBAHAN'
-                      : 'TAMBAH TREATMENT'}
-                </span>
-              </button>
-
-              {editingTreatmentId && (
+              <div className="flex items-center gap-3 pt-1">
                 <button
-                  type="button"
-                  onClick={handleResetTreatmentForm}
-                  className="text-xs text-slate-400 hover:text-white uppercase font-bold transition-colors cursor-pointer"
+                  type="submit"
+                  disabled={submitting}
+                  className="flex-1 h-11 rounded-xl bg-white hover:bg-slate-200 text-neutral-900 font-headline font-black uppercase tracking-wider cursor-pointer transition-all disabled:opacity-50"
                 >
-                  Batal Edit
+                  {submitting ? 'MENYIMPAN...' : 'SIMPAN'}
                 </button>
-              )}
-            </div>
-          </form>
+              </div>
+            </form>
+          </div>
         </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

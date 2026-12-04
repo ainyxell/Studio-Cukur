@@ -79,7 +79,7 @@ router.get('/', publicLimiter, optionalAuth, listTreatments);
  *       409:
  *         description: Nama treatment sudah dipakai
  */
-router.post('/', auth, requireRole('Admin', 'SuperAdmin'), createTreatment);
+router.post('/', auth, requireRole('Admin'), createTreatment);
 
 /**
  * @openapi
@@ -123,6 +123,6 @@ router.post('/', auth, requireRole('Admin', 'SuperAdmin'), createTreatment);
  *       409:
  *         description: Nama treatment sudah dipakai
  */
-router.patch('/:id', auth, requireRole('Admin', 'SuperAdmin'), updateTreatment);
+router.patch('/:id', auth, requireRole('Admin'), updateTreatment);
 
 export default router;

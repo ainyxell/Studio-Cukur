@@ -261,3 +261,52 @@ export const listUnfinished = async (_req: Request, res: Response): Promise<void
     res.status(500).json({ message: 'Terjadi kesalahan server' });
   }
 };
+
+// GET /queues/recap?tanggal=YYYY-MM-DD&days=1|7|30  (Admin, SuperAdmin)
+export const getQueueRecap = async (req: Request, res: Response): Promise<void> => {
+  const tanggal = typeof req.query.tanggal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.tanggal)
+    ? req.query.tanggal
+    : null;
+  const daysRaw = Number(req.query.days ?? 1);
+  const days = [1, 7, 30].includes(daysRaw) ? daysRaw : 1;
+
+  try {
+    const [settingRes, recapRes] = await Promise.all([
+      pool.query(
+        `SELECT to_char(jam_buka, 'HH24:MI') AS jam_buka,
+                to_char(jam_tutup, 'HH24:MI') AS jam_tutup
+         FROM setting_operasional
+         WHERE setting_id = 1`
+      ),
+      pool.query(
+        `SELECT b.booking_id AS id,
+                b.queue_number,
+                b.tanggal::text AS tanggal,
+                COALESCE(u.full_name, b.nama_walkin, 'Pelanggan') AS nama,
+                t.nama_treatment AS treatment,
+                to_char(fn_block_start(b.blok_awal), 'HH24:MI') AS jam_mulai,
+                to_char(fn_block_end(b.blok_awal + b.jumlah_blok - 1), 'HH24:MI') AS jam_selesai,
+                b.harga::int AS harga,
+                b.status
+         FROM bookings b
+         JOIN treatments t ON t.treatment_id = b.treatment_id
+         LEFT JOIN users u ON u.user_id = b.customer_id
+         WHERE b.tanggal BETWEEN (COALESCE($1::date, now_wib()::date) - ($2::int - 1))
+                             AND COALESCE($1::date, now_wib()::date)
+           AND b.status = 'Selesai'
+         ORDER BY b.tanggal DESC, b.blok_awal ASC`,
+        [tanggal, days]
+      ),
+    ]);
+
+    const setting = settingRes.rows[0];
+    res.json({
+      jam_buka: setting?.jam_buka || '08:00',
+      jam_tutup: setting?.jam_tutup || '12:30',
+      data: withNomor(recapRes.rows),
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Terjadi kesalahan server' });
+  }
+};

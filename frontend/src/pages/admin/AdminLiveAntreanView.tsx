@@ -1,15 +1,13 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
-
-function getTodayWIB() {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
+import { getNext7DaysWIB } from '../../lib/jam';
+import LiveQueueFilterBar, { filterQueueRows } from '../../components/LiveQueueFilterBar';
 
 export default function AdminLiveAntreanView() {
+  const days = useMemo(() => getNext7DaysWIB(), []);
+  const [selectedDate, setSelectedDate] = useState(days[0].id);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('semua');
   const [queues, setQueues] = useState<any[]>([]);
   const [unfinished, setUnfinished] = useState<any[]>([]);
   const [treatments, setTreatments] = useState<any[]>([]);
@@ -18,11 +16,15 @@ export default function AdminLiveAntreanView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [detailQueue, setDetailQueue] = useState<any | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const isToday = selectedDate === days[0].id;
 
   // Modal Walk-in Manual
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualForm, setManualForm] = useState({
-    tanggal: getTodayWIB(),
+    tanggal: days[0].id,
     blok: '',
     treatment_id: '',
     nama: '',
@@ -34,7 +36,7 @@ export default function AdminLiveAntreanView() {
   const fetchAll = useCallback(async () => {
     try {
       const [liveRes, unfinishedRes, treatRes] = await Promise.all([
-        api.get('/queues/live'),
+        api.get('/queues/live', { params: { tanggal: selectedDate } }),
         api.get('/queues/unfinished').catch(() => ({ data: { data: [] } })),
         api.get('/treatments').catch(() => ({ data: { data: [] } })),
       ]);
@@ -57,9 +59,10 @@ export default function AdminLiveAntreanView() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedDate]);
 
   useEffect(() => {
+    setLoading(true);
     fetchAll();
     const timer = setInterval(fetchAll, 10000);
     return () => clearInterval(timer);
@@ -78,14 +81,35 @@ export default function AdminLiveAntreanView() {
       .catch(() => setSlots([]));
   }, [showManualModal, manualForm.tanggal]);
 
-  const handleAction = async (id: string, aksi: 'panggil' | 'konfirmasi' | 'selesai' | 'skip' | 'batal') => {
+  const handleAction = async (id: string, aksi: 'panggil' | 'konfirmasi' | 'selesai' | 'skip') => {
     setError('');
     setBusyId(id);
     try {
       await api.patch(`/queues/${id}/status`, { aksi });
       await fetchAll();
+      if (detailQueue?.id === id) {
+        setDetailQueue(null);
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || `Gagal menjalankan aksi ${aksi}.`);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleServe = async (item: any) => {
+    setError('');
+    setBusyId(item.id);
+    try {
+      const st = String(item.status || '').toLowerCase();
+      if (st === 'menunggu') {
+        await api.patch(`/queues/${item.id}/status`, { aksi: 'panggil' });
+      }
+      await api.patch(`/queues/${item.id}/status`, { aksi: 'konfirmasi' });
+      await fetchAll();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Gagal memulai layanan antrean.');
+      await fetchAll();
     } finally {
       setBusyId('');
     }
@@ -118,8 +142,66 @@ export default function AdminLiveAntreanView() {
   };
 
   const activeServing = queues.find((q) => String(q.status).toLowerCase() === 'dilayani');
-  const waitingCount = queues.filter((q) => String(q.status).toLowerCase() === 'menunggu').length;
-  const doneCount = queues.filter((q) => String(q.status).toLowerCase() === 'selesai').length;
+  const waitingCount = queues.filter((q) => ['menunggu', 'dipanggil'].includes(String(q.status).toLowerCase())).length;
+  const completedQueues = queues.filter((q) => String(q.status).toLowerCase() === 'selesai');
+  const doneCount = completedQueues.length;
+  const filteredQueues = useMemo(
+    () => filterQueueRows(queues, searchQuery, statusFilter),
+    [queues, searchQuery, statusFilter]
+  );
+
+  // Timer live setiap detik untuk DURASI BERJALAN pada antrean yang sedang dicukur
+  useEffect(() => {
+    if (!activeServing?.started_at) return;
+    setNowMs(Date.now());
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [activeServing?.started_at]);
+
+  const runningTimerText = useMemo(() => {
+    if (!activeServing?.started_at) return '--:--';
+    const startMs = Date.parse(activeServing.started_at);
+    if (Number.isNaN(startMs)) return '--:--';
+    const elapsedSec = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+    const mins = Math.floor(elapsedSec / 60);
+    const secs = elapsedSec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }, [activeServing?.started_at, nowMs]);
+
+  const durationKpi = useMemo(() => {
+    if (completedQueues.length === 0) {
+      return {
+        avgMinutes: '-',
+        statusText: 'Menunggu Layanan Selesai',
+        diffText: activeServing?.durasi ? `Target ${activeServing.durasi}m` : 'Belum ada data',
+      };
+    }
+
+    let totalActual = 0;
+    let totalTarget = 0;
+    completedQueues.forEach((q) => {
+      const targetMin = Number(q.durasi || 30);
+      totalTarget += targetMin;
+      if (q.started_at && q.finished_at) {
+        const diffMin = (Date.parse(q.finished_at) - Date.parse(q.started_at)) / 60000;
+        if (!Number.isNaN(diffMin) && diffMin >= 1) {
+          totalActual += diffMin;
+          return;
+        }
+      }
+      totalActual += targetMin;
+    });
+
+    const avgActual = Math.round(totalActual / completedQueues.length);
+    const avgTarget = Math.round(totalTarget / completedQueues.length);
+    const diff = avgActual - avgTarget;
+
+    return {
+      avgMinutes: String(avgActual),
+      statusText: diff <= 0 ? 'Efisiensi Waktu Optimal' : 'Melebihi Estimasi',
+      diffText: diff === 0 ? 'Sesuai target' : `${diff > 0 ? `+${diff}` : diff}m dr target`,
+    };
+  }, [completedQueues, activeServing?.durasi]);
 
   return (
     <div className="space-y-6">
@@ -130,7 +212,7 @@ export default function AdminLiveAntreanView() {
             KONTROL ANTREAN HARIAN
           </span>
           <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-neutral-900 font-headline">
-            LIVE ANTREAN {meta.tanggal ? `(${meta.hari}, ${meta.tanggal})` : ''}
+            LIVE ANTREAN
           </h1>
         </div>
         <div className="flex items-center gap-2.5">
@@ -143,7 +225,10 @@ export default function AdminLiveAntreanView() {
           </button>
           <button
             type="button"
-            onClick={() => setShowManualModal(true)}
+            onClick={() => {
+              setManualForm((f) => ({ ...f, tanggal: selectedDate }));
+              setShowManualModal(true);
+            }}
             className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 flex items-center gap-1.5"
           >
             <span className="material-symbols-outlined text-[16px]">add</span>
@@ -152,141 +237,287 @@ export default function AdminLiveAntreanView() {
         </div>
       </div>
 
+      {meta.buka === false && (
+        <div className="p-3.5 rounded-xl bg-[#201518]/95 border border-rose-500/40 text-rose-200 text-xs flex items-center gap-2.5">
+          <span className="material-symbols-outlined text-rose-400 text-[18px] shrink-0">event_busy</span>
+          <span>
+            Studio tutup pada tanggal ini: <strong className="text-white">{meta.alasan_tutup || 'Bukan hari operasional'}</strong>
+          </span>
+        </div>
+      )}
+
+      {!isToday && (
+        <div className="p-3.5 rounded-xl bg-[#18212c]/95 border border-[#7b92ad]/40 text-slate-200 text-xs flex items-center gap-2.5">
+          <span className="material-symbols-outlined text-[#9cb4cc] text-[18px] shrink-0">info</span>
+          <span>
+            Mode jadwal mendatang ({meta.hari ? `${meta.hari}, ${meta.tanggal}` : selectedDate}). Aksi <strong className="text-white">Panggil</strong>, <strong className="text-white">Skip</strong>, dan <strong className="text-white">Layani</strong> hanya aktif pada hari H.
+          </span>
+        </div>
+      )}
+
       {error && (
         <div className="p-3.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs">
           {error}
         </div>
       )}
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="metallic-glass rounded-2xl p-5 bg-[#1c2432]/95 border border-white/15 text-white">
-          <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Sedang Dilayani</span>
-          <div className="font-headline font-black text-2xl mt-1">
-            {activeServing ? `${activeServing.nomor} — ${activeServing.nama}` : 'Tidak Ada'}
+      {/* 2 KPI Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+        <div className="metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-xl flex flex-col justify-between gap-4 text-white">
+          <div className="space-y-2">
+            <span className="block text-[10px] sm:text-[11px] font-headline font-bold uppercase tracking-wider text-slate-400">
+              {isToday ? 'TOTAL ANTREAN HARI INI' : `TOTAL ANTREAN (${meta.hari ? `${meta.hari}, ${meta.tanggal}` : selectedDate})`}
+            </span>
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-headline font-black text-3xl sm:text-4xl text-white tabular-nums">
+                {queues.length}
+              </span>
+              <span className="text-[11px] sm:text-xs font-headline font-bold uppercase tracking-wider text-slate-400">
+                TAMU TERDAFTAR
+              </span>
+            </div>
           </div>
-          <span className="text-xs text-slate-400">{activeServing?.treatment || '-'}</span>
+          <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-[#9cb4cc]">{doneCount} Selesai Potong</span>
+            <span className="font-semibold text-white">{waitingCount} Dalam Antrean</span>
+          </div>
         </div>
-        <div className="metallic-glass rounded-2xl p-5 bg-[#1c2432]/95 border border-white/15 text-white">
-          <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Menunggu</span>
-          <div className="font-headline font-black text-3xl mt-1">{waitingCount}</div>
-        </div>
-        <div className="metallic-glass rounded-2xl p-5 bg-[#1c2432]/95 border border-white/15 text-white">
-          <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Selesai Hari Ini</span>
-          <div className="font-headline font-black text-3xl mt-1 text-emerald-300">{doneCount}</div>
+
+        <div className="metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-xl flex flex-col justify-between gap-4 text-white">
+          <div className="space-y-2">
+            <span className="block text-[10px] sm:text-[11px] font-headline font-bold uppercase tracking-wider text-slate-400">
+              RATA-RATA DURASI PANGKAS
+            </span>
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-headline font-black text-3xl sm:text-4xl text-white tabular-nums">
+                {durationKpi.avgMinutes}
+              </span>
+              <span className="text-[11px] sm:text-xs font-headline font-bold uppercase tracking-wider text-slate-400">
+                MENIT / KEPALA
+              </span>
+            </div>
+          </div>
+          <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-[#9cb4cc]">{durationKpi.statusText}</span>
+            <span className="text-slate-400 font-medium">{durationKpi.diffText}</span>
+          </div>
         </div>
       </div>
 
-      {/* Antrean Hari Ini */}
-      <div className="metallic-glass rounded-2xl overflow-hidden bg-[#1c2432]/95 border border-white/15 shadow-2xl">
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-          <h2 className="font-headline font-bold text-sm text-white uppercase tracking-wider">
-            Daftar Antrean Hari Ini
-          </h2>
-          <span className="text-xs text-slate-400">{queues.length} data</span>
+      {/* Antrean Dikerjakan */}
+      <div className="metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-4">
+        <h2 className="font-headline font-black text-xs sm:text-sm uppercase tracking-wider text-white">
+          ANTREAN DIKERJAKAN
+        </h2>
+
+        <div className="rounded-xl sm:rounded-2xl bg-[#101620] border border-white/10 p-5 sm:p-6 space-y-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 space-y-1.5">
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#243244] border border-white/15 text-[10px] font-headline font-bold uppercase tracking-wider text-[#cbd9e6]">
+                {activeServing ? 'SEDANG MEMOTONG' : 'MENUNGGU GILIRAN'}
+              </span>
+              <div className="font-headline font-black text-2xl sm:text-3xl text-white tracking-tight pt-1 truncate">
+                {activeServing ? activeServing.nama : 'Belum Ada Antrean Aktif'}
+              </div>
+              <p className="text-xs sm:text-sm text-slate-400">
+                {activeServing
+                  ? activeServing.treatment
+                  : 'Klik tombol Layani pada antrean menunggu di bawah untuk memulai sesi.'}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-[#18212c] border border-white/10 px-4 py-2.5 text-center shrink-0 min-w-[96px]">
+              <span className="block text-[9px] font-headline font-bold uppercase tracking-wider text-slate-400">
+                NOMOR TIKET
+              </span>
+              <span className="block font-headline font-black text-xl sm:text-2xl text-white tabular-nums mt-0.5">
+                {activeServing ? activeServing.nomor : '-'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+            <div className="inline-flex items-center gap-3 self-start px-4 py-2.5 rounded-xl bg-[#161f2c] border border-white/10">
+              <span
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                  activeServing
+                    ? 'bg-[#a7c9f8] shadow-[0_0_10px_#a7c9f8] animate-pulse'
+                    : 'bg-slate-500'
+                }`}
+              />
+              <div>
+                <span className="block text-[9px] font-headline font-bold uppercase tracking-wider text-slate-400">
+                  DURASI BERJALAN
+                </span>
+                <span className="block font-headline font-black text-sm sm:text-base text-white tabular-nums">
+                  {runningTimerText}
+                </span>
+              </div>
+            </div>
+
+            {activeServing && (
+              <button
+                type="button"
+                disabled={busyId === activeServing.id || !isToday}
+                onClick={() => handleAction(activeServing.id, 'selesai')}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white hover:bg-slate-100 text-neutral-900 font-headline font-black text-xs uppercase tracking-wider shadow-lg transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <span className="material-symbols-outlined text-[16px]">check</span>
+                <span>SELESAI CUKUR</span>
+              </button>
+            )}
+          </div>
         </div>
+      </div>
+
+      {/* Daftar Antrean / Kontrol Antrean */}
+      <div className="metallic-glass rounded-2xl overflow-hidden bg-[#1c2432]/95 border border-white/15 shadow-2xl">
+        <LiveQueueFilterBar
+          title={`KONTROL ANTREAN ${isToday ? '' : `— ${meta.hari ? `${meta.hari}, ${meta.tanggal}` : selectedDate}`}`.trim()}
+          countLabel={`${waitingCount} Menunggu di Studio`}
+          days={days}
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+        />
 
         {loading ? (
           <div className="p-8 text-center text-slate-400 text-sm">Memuat antrean dari database...</div>
         ) : queues.length === 0 ? (
           <div className="p-10 text-center text-slate-400 space-y-1">
-            <p className="text-sm font-bold text-white uppercase">Belum Ada Antrean Hari Ini</p>
-            <p className="text-xs">Database antrean hari ini masih kosong.</p>
+            <p className="text-sm font-bold text-white uppercase">
+              Belum Ada Antrean {isToday ? 'Hari Ini' : ''}
+            </p>
+            <p className="text-xs">
+              Database antrean untuk {isToday ? 'hari ini' : `tanggal ${meta.tanggal || selectedDate}`} masih kosong.
+            </p>
+          </div>
+        ) : filteredQueues.length === 0 ? (
+          <div className="p-10 text-center text-slate-400 space-y-3">
+            <p className="text-sm font-bold text-white uppercase">Tidak Ada Hasil Pencarian</p>
+            <p className="text-xs">Tidak ada antrean yang cocok dengan filter atau kata kunci Anda.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setStatusFilter('semua');
+              }}
+              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-headline font-bold uppercase tracking-wider cursor-pointer"
+            >
+              Reset Filter
+            </button>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm text-slate-200">
-              <thead className="bg-[#141b25] text-[10px] uppercase tracking-wider text-slate-300 border-b border-white/10">
+              <thead className="bg-[#141b25]/80 text-[10px] uppercase tracking-wider text-slate-400 border-b border-white/10">
                 <tr>
-                  <th className="px-4 py-3">Nomor</th>
-                  <th className="px-4 py-3">Pelanggan</th>
-                  <th className="px-4 py-3">Layanan</th>
-                  <th className="px-4 py-3">Waktu</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
+                  <th className="px-5 py-3.5">No. Tiket</th>
+                  <th className="px-4 py-3.5">Nama Pelanggan</th>
+                  <th className="px-4 py-3.5">Layanan</th>
+                  <th className="px-4 py-3.5">Estimasi / Status</th>
+                  <th className="px-5 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {queues.map((q) => {
+                {filteredQueues.map((q) => {
                   const st = String(q.status || '').toLowerCase();
                   const isBusy = busyId === q.id;
+                  const isServing = st === 'dilayani';
+                  const isWaiting = st === 'menunggu' || st === 'dipanggil';
+
                   return (
-                    <tr key={q.id || q.nomor} className="hover:bg-white/5">
-                      <td className="px-4 py-3.5 font-headline font-black text-white">{q.nomor}</td>
-                      <td className="px-4 py-3.5">
-                        <div className="font-bold text-white">{q.nama}</div>
-                        {q.no_whatsapp && <div className="text-[11px] text-slate-400">{q.no_whatsapp}</div>}
+                    <tr
+                      key={q.id || q.nomor}
+                      className={`transition-colors border-l-4 ${isServing
+                          ? 'bg-[#25364d]/75 border-l-[#a7c9f8] hover:bg-[#2a3d57]/85'
+                          : 'border-l-transparent hover:bg-white/5'
+                        }`}
+                    >
+                      <td className="px-5 py-4 font-headline font-black whitespace-nowrap">
+                        <div className={`inline-flex items-center gap-2 ${isServing ? 'text-[#a7c9f8]' : 'text-white'}`}>
+                          <span>{q.nomor}</span>
+                          {isServing && (
+                            <span className="h-2 w-2 rounded-full bg-[#a7c9f8] shadow-[0_0_8px_#a7c9f8] animate-pulse" />
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5">{q.treatment}</td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        {q.jam_mulai} - {q.jam_selesai}
+                      <td className="px-4 py-4">
+                        <div className="font-bold text-white leading-snug">{q.nama}</div>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-white/10 text-white">
-                          {q.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right space-x-1.5 whitespace-nowrap">
-                        {st === 'menunggu' && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleAction(q.id, 'panggil')}
-                              className="px-2.5 py-1.5 rounded-lg bg-blue-500 hover:bg-blue-400 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              Panggil
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleAction(q.id, 'skip')}
-                              className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              Skip
-                            </button>
-                          </>
+                      <td className="px-4 py-4 text-slate-200 leading-snug">{q.treatment}</td>
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        {isServing ? (
+                          <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#a7c9f8] text-[#0f172a] text-[10px] font-headline font-black uppercase tracking-wider shadow-sm">
+                            SEDANG DICUKUR
+                          </span>
+                        ) : st === 'selesai' ? (
+                          <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[10px] font-headline font-bold uppercase tracking-wider">
+                            SELESAI
+                          </span>
+                        ) : st === 'batal' ? (
+                          <span className="inline-flex items-center px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[10px] font-headline font-bold uppercase tracking-wider">
+                            BATAL
+                          </span>
+                        ) : (
+                          <span className="font-medium text-slate-200 tabular-nums">
+                            {q.jam_mulai} – {q.jam_selesai} WIB
+                          </span>
                         )}
-                        {st === 'dipanggil' && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleAction(q.id, 'konfirmasi')}
-                              className="px-2.5 py-1.5 rounded-lg bg-white text-neutral-900 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              Layani
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleAction(q.id, 'skip')}
-                              className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              Skip
-                            </button>
-                          </>
-                        )}
-                        {st === 'dilayani' && (
+                      </td>
+                      <td className="px-5 py-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            disabled={isBusy}
-                            onClick={() => handleAction(q.id, 'selesai')}
-                            className="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                            onClick={() => setDetailQueue(q)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#273f5b] hover:bg-[#314e70] border border-[#5f80a8]/50 text-[#e2ecf5] text-[10px] sm:text-[11px] font-headline font-bold uppercase tracking-wider cursor-pointer transition-all"
                           >
-                            Selesai
+                            <span className="material-symbols-outlined text-[15px]">info</span>
+                            <span>Detail Antrean</span>
                           </button>
-                        )}
-                        {['menunggu', 'dipanggil', 'dilayani'].includes(st) && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleAction(q.id, 'batal')}
-                            className="px-2.5 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                          >
-                            Batal
-                          </button>
-                        )}
+
+                          {isServing && (
+                            <button
+                              type="button"
+                              disabled={isBusy || !isToday}
+                              title={!isToday ? 'Hanya tersedia pada hari ini' : undefined}
+                              onClick={() => handleAction(q.id, 'selesai')}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-neutral-900 text-[10px] sm:text-[11px] font-headline font-black uppercase tracking-wider cursor-pointer shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <span className="material-symbols-outlined text-[15px]">check</span>
+                              <span>Selesai</span>
+                            </button>
+                          )}
+
+                          {isWaiting && !activeServing && (
+                            <button
+                              type="button"
+                              disabled={isBusy || !isToday}
+                              title={!isToday ? 'Hanya tersedia pada hari ini' : undefined}
+                              onClick={() => handleServe(q)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-neutral-900 text-[10px] sm:text-[11px] font-headline font-black uppercase tracking-wider cursor-pointer shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <span className="material-symbols-outlined text-[15px]">play_arrow</span>
+                              <span>Layani</span>
+                            </button>
+                          )}
+
+                          {isWaiting && (
+                            <button
+                              type="button"
+                              disabled={isBusy || !isToday}
+                              title={!isToday ? 'Hanya tersedia pada hari ini' : undefined}
+                              onClick={() => handleAction(q.id, 'skip')}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#101620] hover:bg-[#192231] border border-white/10 text-white text-[10px] sm:text-[11px] font-headline font-bold uppercase tracking-wider cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <span className="material-symbols-outlined text-[15px]">skip_next</span>
+                              <span>Lewati</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -322,13 +553,6 @@ export default function AdminLiveAntreanView() {
                       Selesai
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => handleAction(u.id, 'batal')}
-                    className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 font-bold cursor-pointer"
-                  >
-                    Batalkan
-                  </button>
                 </div>
               </div>
             ))}
@@ -424,6 +648,82 @@ export default function AdminLiveAntreanView() {
                 {manualSubmitting ? 'MENYIMPAN...' : 'SIMPAN ANTREAN'}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Modal Detail Antrean Pelanggan */}
+      {detailQueue && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          onClick={() => setDetailQueue(null)}
+        >
+          <div
+            className="relative w-full max-w-lg rounded-2xl bg-[#1c2432]/98 border border-white/20 p-5 sm:p-6 text-white shadow-2xl space-y-5"
+            style={{
+              boxShadow: '0 25px 60px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.2)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-headline font-black text-sm sm:text-base uppercase tracking-wider text-white">
+                DETAIL ANTREAN PELANGGAN
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDetailQueue(null)}
+                aria-label="Tutup Rincian"
+                className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-[#141b25] border border-white/10 px-4 sm:px-5 py-1 divide-y divide-white/5 text-xs sm:text-sm">
+              <div className="py-3.5 flex items-center justify-between gap-4">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  NOMOR TIKET:
+                </span>
+                <span className="font-headline font-black text-white">{detailQueue.nomor}</span>
+              </div>
+              <div className="py-3.5 flex items-center justify-between gap-4">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  NAMA PELANGGAN:
+                </span>
+                <span className="font-bold text-white text-right">{detailQueue.nama}</span>
+              </div>
+              <div className="py-3.5 flex items-center justify-between gap-4">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  NOMOR TELEPON:
+                </span>
+                <span className="font-semibold text-[#9cb4cc] tabular-nums text-right">
+                  {detailQueue.no_whatsapp || '-'}
+                </span>
+              </div>
+              <div className="py-3.5 flex items-center justify-between gap-4">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  ESTIMASI BLOK WAKTU:
+                </span>
+                <span className="font-bold text-white tabular-nums text-right">
+                  {detailQueue.jam_mulai} – {detailQueue.jam_selesai} WIB
+                </span>
+              </div>
+              <div className="py-3.5 flex items-center justify-between gap-4">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  LAYANAN TREATMENT:
+                </span>
+                <span className="font-bold text-white text-right">{detailQueue.treatment}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setDetailQueue(null)}
+                className="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-neutral-900 text-xs font-headline font-black uppercase tracking-wider cursor-pointer shadow-md transition-all"
+              >
+                TUTUP RINCIAN
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -40,35 +40,38 @@ export default function AboutSection() {
                                 <WhatsAppIcon className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
                                 <span>+62 815-4834-0065 (Fahmi)</span>
                             </a>
-                            <a
-                                href={studio.mapsUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-xl bg-white hover:bg-neutral-100 border border-slate-300 px-4 sm:px-5 py-2.5 sm:py-3.5 text-xs font-bold uppercase tracking-wider text-neutral-900 shadow-md hover:shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 sm:text-sm cursor-pointer"
-                            >
-                                <span>Buka Google Maps</span>
-                                <ExternalIcon className="h-3.5 w-3.5" />
-                            </a>
                         </div>
                     </div>
                 </Reveal>
 
                 <Reveal delay={100} className="lg:col-span-5 flex items-center justify-center">
-                    <div className="group relative w-full max-w-md h-[180px] sm:h-[200px] lg:h-[215px] overflow-hidden rounded-xl sm:rounded-2xl border border-white/20 bg-[#161d27]/95 shadow-2xl backdrop-blur-md transition-all duration-300 hover:border-slate-300/40 hover:shadow-[0_20px_45px_rgba(0,0,0,0.5)]">
-                        {/* Tampilan Penuh Peta Google Maps Interaktif Sesuai Ukuran Kotak Biru */}
+                    <a
+                        href={studio.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Buka lokasi Studio Cukur di Google Maps"
+                        className="group relative block w-full max-w-md h-[180px] sm:h-[200px] lg:h-[215px] overflow-hidden rounded-xl sm:rounded-2xl border border-white/20 bg-[#161d27]/95 shadow-2xl backdrop-blur-md transition-all duration-300 hover:border-slate-300/40 hover:shadow-[0_20px_45px_rgba(0,0,0,0.5)] cursor-pointer"
+                    >
+                        {/* Tampilan Penuh Peta Google Maps (klik area peta langsung redirect ke Google Maps) */}
                         <iframe
                             title="Peta Google Maps Studio Cukur"
                             src="https://maps.google.com/maps?q=Griya+Pasific+Indah+1+Teras+Boyolali&t=&z=16&ie=UTF8&iwloc=&output=embed"
-                            className="w-full h-full border-0 filter contrast-[1.05] brightness-[0.98]"
+                            className="w-full h-full border-0 filter contrast-[1.05] brightness-[0.98] pointer-events-none"
                             loading="lazy"
                             referrerPolicy="no-referrer-when-downgrade"
+                            tabIndex={-1}
                         />
-                        {/* Badge label Google Maps di pojok atas */}
+                        {/* Badge label Google Maps di pojok kiri atas */}
                         <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-md bg-neutral-900/80 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-md backdrop-blur-sm border border-white/10 pointer-events-none">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                             Google Maps
                         </div>
-                    </div>
+                        {/* Tombol Buka Google Maps di dalam area peta */}
+                        <div className="absolute top-2 right-2 z-10 inline-flex items-center gap-1.5 rounded-lg bg-white/95 group-hover:bg-white border border-slate-300 px-2.5 py-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-neutral-900 shadow-md transition-all duration-200 group-hover:scale-105 pointer-events-none">
+                            <span>Buka Google Maps</span>
+                            <ExternalIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                        </div>
+                    </a>
                 </Reveal>
             </div>
         </Section>

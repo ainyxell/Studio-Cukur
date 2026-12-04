@@ -6,7 +6,7 @@ export default function CustomerTiketSayaView({
   onCancelTicket,
   onNavigateToBooking,
 }: {
-  onCancelTicket?: (ticket: { id: string; nomor: string; jam_mulai: string }) => void;
+  onCancelTicket?: (ticket: { id: string; nomor: string; jam_mulai: string; tanggal?: string; harga?: number }) => void;
   onNavigateToBooking?: () => void;
 }) {
   const { user } = useAuth();
@@ -33,6 +33,7 @@ export default function CustomerTiketSayaView({
           status: activeLive.status,
           tanggal: liveRes.data?.tanggal,
           urutan: activeLive.urutan,
+          harga: activeLive.harga,
         });
         setLoading(false);
         return;
@@ -55,8 +56,9 @@ export default function CustomerTiketSayaView({
             jam_mulai: activeTx.jam_mulai,
             jam_selesai: activeTx.jam_selesai,
             status: activeTx.status,
-            tanggal: activeTx.waktu,
+            tanggal: activeTx.waktu ? String(activeTx.waktu).slice(0, 10) : undefined,
             nominal: activeTx.nominal,
+            harga: activeTx.nominal,
           });
           setLoading(false);
           return;
@@ -76,6 +78,7 @@ export default function CustomerTiketSayaView({
   }, [fetchMyTicket]);
 
   const canCancel = ticket && String(ticket.status).toLowerCase() === 'menunggu';
+  const ticketPrice = ticket?.harga ?? ticket?.nominal ?? null;
 
   return (
     <div className="w-full max-w-full min-w-0 bg-transparent flex-grow overflow-x-hidden">
@@ -130,8 +133,8 @@ export default function CustomerTiketSayaView({
             )}
           </div>
         ) : (
-          <div className="max-w-2xl mx-auto">
-            <div className="metallic-glass rounded-2xl overflow-hidden shadow-2xl bg-[#1c2432]/95 border border-white/20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+            <div className="lg:col-span-7 metallic-glass rounded-2xl overflow-hidden shadow-2xl bg-[#1c2432]/95 border border-white/20">
               <div className="h-1 w-full bg-gradient-to-r from-[#7b92ad] via-white to-[#7b92ad]" />
               <div className="p-5 sm:p-7 space-y-5">
                 <div className="flex items-center justify-between gap-3">
@@ -171,6 +174,27 @@ export default function CustomerTiketSayaView({
                   </div>
                 </div>
 
+                {/* Rincian Harga */}
+                <div className="p-3.5 sm:p-4 rounded-xl bg-[#141b25] border border-white/10 space-y-2 text-xs">
+                  <span className="block text-[10px] uppercase text-slate-400 font-bold tracking-wider">
+                    Rincian Harga
+                  </span>
+                  <div className="flex items-center justify-between gap-2 text-slate-300">
+                    <span className="truncate">{ticket.treatment}</span>
+                    <span className="font-semibold text-white tabular-nums shrink-0">
+                      {ticketPrice !== null ? `Rp ${Number(ticketPrice).toLocaleString('id-ID')}` : '-'}
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                      Total Bayar (Di Kasir Studio)
+                    </span>
+                    <span className="font-headline font-black text-sm sm:text-base text-[#cbd9e6] tabular-nums shrink-0">
+                      {ticketPrice !== null ? `Rp ${Number(ticketPrice).toLocaleString('id-ID')}` : '-'}
+                    </span>
+                  </div>
+                </div>
+
                 {canCancel && onCancelTicket && (
                   <button
                     type="button"
@@ -179,6 +203,8 @@ export default function CustomerTiketSayaView({
                         id: ticket.id,
                         nomor: ticket.nomor,
                         jam_mulai: ticket.jam_mulai,
+                        tanggal: ticket.tanggal,
+                        harga: ticketPrice ?? undefined,
                       })
                     }
                     className="w-full h-11 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-200 text-xs font-headline font-bold uppercase tracking-wider transition-all cursor-pointer"
@@ -187,6 +213,40 @@ export default function CustomerTiketSayaView({
                   </button>
                 )}
               </div>
+            </div>
+
+            {/* Card 2: PANDUAN & KEBIJAKAN STUDIO (Matching Screenshot) */}
+            <div className="lg:col-span-5 metallic-glass group relative rounded-xl sm:rounded-2xl p-3.5 sm:p-6 space-y-2.5 sm:space-y-4 shadow-xl backdrop-blur-md bg-[#1c2432]/95 border border-white/20 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-slate-300/40 hover:bg-[#1c2635] hover:shadow-[0_24px_50px_rgba(0,0,0,0.4),0_0_24px_rgba(155,183,212,0.2)] overflow-hidden">
+              <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#7b92ad]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+              <div className="flex items-center gap-2 pb-2 border-b border-white/10">
+                <span className="material-symbols-outlined text-[#9cb4cc] text-[18px] transition-transform duration-300 group-hover:scale-110">
+                  verified_user
+                </span>
+                <h3 className="font-headline font-black text-xs uppercase tracking-wider text-white">
+                  PANDUAN &amp; KEBIJAKAN STUDIO
+                </h3>
+              </div>
+
+              <ul className="space-y-3.5 text-xs text-slate-300 font-body">
+                <li className="flex items-start gap-2">
+                  <span className="text-[#9cb4cc] font-bold select-none">•</span>
+                  <span>
+                    <strong className="text-white">Ketepatan Waktu:</strong> Harap tiba 5–10 menit sebelum jam reservasi Anda.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-[#9cb4cc] font-bold select-none">•</span>
+                  <span>
+                    <strong className="text-white">Status Antrean Terhubung:</strong> Nomor pada halaman ini tersinkronisasi di studio.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-[#9cb4cc] font-bold select-none">•</span>
+                  <span>
+                    <strong className="text-white">Pembatalan Bebas:</strong> Batal gratis kapan saja minimal 20 menit sebelum waktu kedatangan.
+                  </span>
+                </li>
+              </ul>
             </div>
           </div>
         )}

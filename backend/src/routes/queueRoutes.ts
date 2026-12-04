@@ -8,6 +8,7 @@ import {
   setOperational,
   listClosedDates,
   listUnfinished,
+  getQueueRecap,
 } from '../controllers/queueAdminController';
 
 const router = Router();
@@ -234,7 +235,7 @@ router.get('/operational', auth, requireRole('Admin', 'SuperAdmin'), listClosedD
  *       403:
  *         description: Bukan Admin atau SuperAdmin
  */
-router.post('/operational', auth, requireRole('Admin', 'SuperAdmin'), setOperational);
+router.post('/operational', auth, requireRole('Admin'), setOperational);
 
 /**
  * @openapi
@@ -250,6 +251,7 @@ router.post('/operational', auth, requireRole('Admin', 'SuperAdmin'), setOperati
  *         description: Daftar antrean tertinggal
  */
 router.get('/unfinished', auth, requireRole('Admin', 'SuperAdmin'), listUnfinished);
+router.get('/recap', auth, requireRole('Admin', 'SuperAdmin'), getQueueRecap);
 
 /**
  * @openapi

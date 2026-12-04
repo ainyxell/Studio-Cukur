@@ -309,6 +309,7 @@ export default function CustomerPortal({
         ticketId={selectedTicket?.id || ''}
         ticketCode={selectedTicket?.nomor || '-'}
         ticketTime={selectedTicket?.jam_mulai || '-'}
+        ticketDate={selectedTicket?.tanggal || selectedTicket?.waktu || ''}
       />
 
       <ReviewModal

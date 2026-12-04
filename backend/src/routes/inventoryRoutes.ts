@@ -9,12 +9,12 @@ import {
 
 const router = Router();
 
-// Semua endpoint inventaris khusus Admin & SuperAdmin
-router.use(auth, requireRole('Admin', 'SuperAdmin'));
+// Lihat inventaris: Admin & SuperAdmin. Tambah/ubah/hapus: hanya Admin.
+router.use(auth);
 
 /**
  * @openapi
- * /api/v1/inventories:
+ * /api/v1/inventaris:
  *   get:
  *     summary: Daftar barang inventaris (Admin, SuperAdmin)
  *     tags: [Inventories]
@@ -34,11 +34,11 @@ router.use(auth, requireRole('Admin', 'SuperAdmin'));
  *       200:
  *         description: Daftar barang inventaris
  */
-router.get('/', listInventory);
+router.get('/', requireRole('Admin', 'SuperAdmin'), listInventory);
 
 /**
  * @openapi
- * /api/v1/inventories:
+ * /api/v1/inventaris:
  *   post:
  *     summary: Tambah barang inventaris baru (Admin, SuperAdmin)
  *     tags: [Inventories]
@@ -63,11 +63,11 @@ router.get('/', listInventory);
  *       409:
  *         description: Nama barang sudah terdaftar
  */
-router.post('/', createInventory);
+router.post('/', requireRole('Admin'), createInventory);
 
 /**
  * @openapi
- * /api/v1/inventories/{id}:
+ * /api/v1/inventaris/{id}:
  *   patch:
  *     summary: Edit barang atau stok inventaris (Admin, SuperAdmin)
  *     tags: [Inventories]
@@ -84,11 +84,11 @@ router.post('/', createInventory);
  *       404:
  *         description: Barang tidak ditemukan
  */
-router.patch('/:id', updateInventory);
+router.patch('/:id', requireRole('Admin'), updateInventory);
 
 /**
  * @openapi
- * /api/v1/inventories/{id}:
+ * /api/v1/inventaris/{id}:
  *   delete:
  *     summary: Hapus barang inventaris (Admin, SuperAdmin)
  *     tags: [Inventories]
@@ -105,6 +105,6 @@ router.patch('/:id', updateInventory);
  *       404:
  *         description: Barang tidak ditemukan
  */
-router.delete('/:id', deleteInventory);
+router.delete('/:id', requireRole('Admin'), deleteInventory);
 
 export default router;

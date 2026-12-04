@@ -16,7 +16,7 @@ export default function AdminKelolaView() {
   const [admins, setAdmins] = useState<AdminItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [notice, setNotice] = useState<{ message: string; variant: 'success' | 'danger' } | null>(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'true' | 'false'>('all');
 
@@ -36,6 +36,7 @@ export default function AdminKelolaView() {
   const [editingAdmin, setEditingAdmin] = useState<AdminItem | null>(null);
   const [editForm, setEditForm] = useState({
     full_name: '',
+    email: '',
     no_whatsapp: '',
   });
   const [editSubmitting, setEditSubmitting] = useState(false);
@@ -85,7 +86,7 @@ export default function AdminKelolaView() {
       };
 
       const res = await api.post('/admins', payload);
-      setSuccessMsg(res.data?.message || 'Admin baru berhasil dibuat!');
+      setNotice({ message: res.data?.message || 'Admin baru berhasil dibuat!', variant: 'success' });
       setShowAddModal(false);
       setAddForm({ username: '', full_name: '', email: '', no_whatsapp: '' });
       await fetchAdmins();
@@ -105,11 +106,12 @@ export default function AdminKelolaView() {
     try {
       const payload = {
         full_name: editForm.full_name.trim(),
+        email: editForm.email.trim().toLowerCase(),
         no_whatsapp: editForm.no_whatsapp.trim(),
       };
 
       await api.patch(`/admins/${editingAdmin.id}/profile`, payload);
-      setSuccessMsg(`Profil admin ${editingAdmin.username} berhasil diperbarui.`);
+      setNotice({ message: `Profil admin ${editingAdmin.username} berhasil diperbarui.`, variant: 'success' });
       setShowEditModal(false);
       setEditingAdmin(null);
       await fetchAdmins();
@@ -134,7 +136,10 @@ export default function AdminKelolaView() {
     try {
       const newStatus = !targetAdmin.is_active;
       const res = await api.patch(`/admins/${targetAdmin.id}/status`, { is_active: newStatus });
-      setSuccessMsg(res.data?.message || `Status admin berhasil diubah menjadi ${newStatus ? 'Aktif' : 'Nonaktif'}.`);
+      setNotice({
+        message: res.data?.message || `Status admin berhasil diubah menjadi ${newStatus ? 'Aktif' : 'Nonaktif'}.`,
+        variant: newStatus ? 'success' : 'danger',
+      });
       setShowConfirmModal(false);
       setTargetAdmin(null);
       await fetchAdmins();
@@ -149,10 +154,13 @@ export default function AdminKelolaView() {
   const handleResetPassword = async (admin: AdminItem) => {
     setResettingId(admin.id);
     setError('');
-    setSuccessMsg('');
+    setNotice(null);
     try {
       const res = await api.post(`/admins/${admin.id}/reset-password`);
-      setSuccessMsg(res.data?.message || `Tautan reset password berhasil dikirim ke email ${admin.email}`);
+      setNotice({
+        message: res.data?.message || `Tautan reset password berhasil dikirim ke email ${admin.email}`,
+        variant: 'success',
+      });
     } catch (err: any) {
       setError(err.response?.data?.message || 'Gagal mengirimkan tautan reset password.');
     } finally {
@@ -170,10 +178,10 @@ export default function AdminKelolaView() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-[#a7c9f8]">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-slate-600">
               HAK AKSES &amp; KONTROL SISTEM
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30">
+            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#18212c] text-amber-300 border border-[#18212c] shadow-sm">
               SUPERADMIN KHUSUS
             </span>
           </div>
@@ -198,17 +206,29 @@ export default function AdminKelolaView() {
         </button>
       </div>
 
-      {/* Alert Notifikasi Sukses / Error */}
-      {successMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-950/90 border border-emerald-500/40 text-emerald-200 text-xs flex items-center justify-between gap-3 shadow-lg">
+      {/* Alert Notifikasi Sukses / Nonaktif / Error */}
+      {notice && (
+        <div
+          className={`p-3.5 rounded-xl text-xs flex items-center justify-between gap-3 shadow-lg border ${
+            notice.variant === 'danger'
+              ? 'bg-[#36161e]/95 border-[#b86775]/45 text-rose-100'
+              : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-emerald-400 text-[18px]">check_circle</span>
-            <span>{successMsg}</span>
+            <span
+              className={`material-symbols-outlined text-[18px] ${
+                notice.variant === 'danger' ? 'text-[#e59aa6]' : 'text-emerald-400'
+              }`}
+            >
+              {notice.variant === 'danger' ? 'block' : 'check_circle'}
+            </span>
+            <span>{notice.message}</span>
           </div>
           <button
             type="button"
-            onClick={() => setSuccessMsg('')}
-            className="text-emerald-400 hover:text-white cursor-pointer"
+            onClick={() => setNotice(null)}
+            className={`${notice.variant === 'danger' ? 'text-[#e59aa6]' : 'text-emerald-400'} hover:text-white cursor-pointer`}
           >
             <span className="material-symbols-outlined text-[16px]">close</span>
           </button>
@@ -238,14 +258,11 @@ export default function AdminKelolaView() {
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Admin</div>
             <div className="text-2xl font-black text-white font-headline mt-0.5">{totalAdmins}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-slate-300 border border-white/10">
-            <span className="material-symbols-outlined text-[20px]">badge</span>
-          </div>
         </div>
 
         <div className="metallic-glass rounded-2xl p-4 bg-[#18212c]/95 border border-white/15 shadow-xl flex items-center justify-between">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Admin Aktif</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Admin Aktif</div>
             <div className="text-2xl font-black text-white font-headline mt-0.5">{activeAdmins}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-300 border border-emerald-500/30">
@@ -255,7 +272,7 @@ export default function AdminKelolaView() {
 
         <div className="metallic-glass rounded-2xl p-4 bg-[#18212c]/95 border border-white/15 shadow-xl flex items-center justify-between">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-rose-400">Admin Nonaktif</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Admin Nonaktif</div>
             <div className="text-2xl font-black text-white font-headline mt-0.5">{inactiveAdmins}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-rose-500/20 flex items-center justify-center text-rose-300 border border-rose-500/30">
@@ -381,7 +398,7 @@ export default function AdminKelolaView() {
                         <span>{adm.email}</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                        <span className="material-symbols-outlined text-[14px] text-emerald-400">call</span>
+                        <span className="material-symbols-outlined text-[14px] text-slate-400">call</span>
                         <span>{adm.no_whatsapp}</span>
                       </div>
                     </td>
@@ -419,11 +436,7 @@ export default function AdminKelolaView() {
                       <button
                         type="button"
                         onClick={() => promptToggleStatus(adm)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all duration-200 border ${
-                          adm.is_active
-                            ? 'bg-rose-500/10 hover:bg-rose-500/25 text-rose-300 border-rose-500/30'
-                            : 'bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/40'
-                        }`}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all duration-200 border bg-[#273f5b]/80 hover:bg-[#314e70] text-[#e2ecf5] border-[#5f80a8]/50"
                       >
                         {adm.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                       </button>
@@ -433,11 +446,15 @@ export default function AdminKelolaView() {
                         type="button"
                         onClick={() => {
                           setEditingAdmin(adm);
-                          setEditForm({ full_name: adm.full_name, no_whatsapp: adm.no_whatsapp });
+                          setEditForm({
+                            full_name: adm.full_name,
+                            email: adm.email,
+                            no_whatsapp: adm.no_whatsapp,
+                          });
                           setEditError('');
                           setShowEditModal(true);
                         }}
-                        title="Edit Nama & WhatsApp"
+                        title="Edit Nama, Email & WhatsApp"
                         className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer border border-white/10 transition-colors"
                       >
                         Edit
@@ -466,13 +483,10 @@ export default function AdminKelolaView() {
 
       {/* MODAL 1: Tambah Admin Baru */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeSlide">
-          <div className="w-full max-w-md rounded-2xl bg-[#1c2432] border border-white/20 p-6 text-white space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-2xl bg-gradient-to-b from-[#253345] to-[#1b2636] border border-[#7b92ad]/35 p-6 text-white space-y-4 shadow-2xl animate-fadeSlide">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#a7c9f8]">person_add</span>
-                <h3 className="font-headline font-black text-base uppercase">Tambah Admin Baru</h3>
-              </div>
+              <h3 className="font-headline font-black text-base uppercase">Tambah Admin Baru</h3>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
@@ -499,9 +513,9 @@ export default function AdminKelolaView() {
                   placeholder="contoh: ryan.barber"
                   value={addForm.username}
                   onChange={(e) => setAddForm({ ...addForm, username: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] border border-white/15 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#172230] border border-[#7b92ad]/25 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
                 />
-                <span className="text-[10px] text-slate-400">Minimal 3 karakter, huruf kecil, angka, titik, underscore.</span>
+                <span className="text-[10px] text-slate-400">Minimal 3 karakter.</span>
               </div>
 
               <div>
@@ -514,7 +528,7 @@ export default function AdminKelolaView() {
                   placeholder="contoh: Ryan Pratama"
                   value={addForm.full_name}
                   onChange={(e) => setAddForm({ ...addForm, full_name: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] border border-white/15 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#172230] border border-[#7b92ad]/25 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
                 />
               </div>
 
@@ -528,7 +542,7 @@ export default function AdminKelolaView() {
                   placeholder="contoh: ryan@gmail.com"
                   value={addForm.email}
                   onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] border border-white/15 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#172230] border border-[#7b92ad]/25 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
                 />
               </div>
 
@@ -542,14 +556,14 @@ export default function AdminKelolaView() {
                   placeholder="contoh: 081234567890"
                   value={addForm.no_whatsapp}
                   onChange={(e) => setAddForm({ ...addForm, no_whatsapp: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] border border-white/15 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#172230] border border-[#7b92ad]/25 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
                 />
               </div>
 
-              <div className="p-3 rounded-xl bg-[#141b25] border border-white/10 text-[11px] text-slate-300 space-y-1">
+              <div className="p-3 rounded-xl bg-[#172230] border border-[#7b92ad]/25 text-[11px] text-slate-300 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold text-[#a7c9f8]">
                   <span className="material-symbols-outlined text-[15px]">info</span>
-                  <span>Informasi Password &amp; Undangan</span>
+                  <span>Informasi Password</span>
                 </div>
                 <p>
                   Password awal dibuat acak secara otomatis. Tautan untuk menentukan password akan dikirimkan ke email admin tersebut (berlaku 24 jam).
@@ -579,8 +593,8 @@ export default function AdminKelolaView() {
 
       {/* MODAL 2: Edit Profil Admin */}
       {showEditModal && editingAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeSlide">
-          <div className="w-full max-w-md rounded-2xl bg-[#1c2432] border border-white/20 p-6 text-white space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-2xl bg-[#1c2432] border border-white/20 p-6 text-white space-y-4 shadow-2xl animate-fadeSlide">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <h3 className="font-headline font-black text-base uppercase">Edit Profil Admin</h3>
@@ -611,6 +625,19 @@ export default function AdminKelolaView() {
                   required
                   value={editForm.full_name}
                   onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] border border-white/15 text-white text-xs focus:outline-none focus:border-[#a7c9f8]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-headline uppercase font-bold text-slate-300 mb-1">
+                  Alamat Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#131922] border border-white/15 text-white text-xs focus:outline-none focus:border-[#a7c9f8]"
                 />
               </div>
@@ -651,12 +678,12 @@ export default function AdminKelolaView() {
 
       {/* MODAL 3: Konfirmasi Ubah Status Aktif / Nonaktif */}
       {showConfirmModal && targetAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeSlide">
-          <div className="w-full max-w-sm rounded-2xl bg-[#1c2432] border border-white/20 p-6 text-white space-y-4 shadow-2xl text-center">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-sm rounded-2xl bg-[#1c2432] border border-white/20 p-6 text-white space-y-4 shadow-2xl text-center animate-fadeSlide">
             <div
               className={`w-12 h-12 rounded-2xl mx-auto flex items-center justify-center border shadow-lg ${
                 targetAdmin.is_active
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                  ? 'bg-[#2b1f23] text-[#d6a5ab] border-[#a87f87]/40'
                   : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
               }`}
             >
@@ -694,8 +721,8 @@ export default function AdminKelolaView() {
                 disabled={statusSubmitting}
                 className={`px-5 py-2 rounded-xl text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer transition-all ${
                   targetAdmin.is_active
-                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                    : 'bg-emerald-500 hover:bg-emerald-600 text-white'
+                    ? 'bg-[#9e3546] hover:bg-[#af3e50] border border-[#d68894]/25 text-white'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white'
                 } disabled:opacity-50`}
               >
                 {statusSubmitting ? 'Memproses...' : targetAdmin.is_active ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'}

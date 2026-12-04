@@ -32,7 +32,7 @@ app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: isProd ? undefined : false }));
 
 // Hanya frontend-mu yang boleh memanggil API dari browser (pisahkan dengan koma kalau lebih dari satu)
-const allowedOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || 'http://localhost:5173')
+const allowedOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || 'https://ronaldalvariano.my.id')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -84,7 +84,7 @@ app.use('/api/v1/queues', queueRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/admins', adminRoutes);
 app.use('/api/v1/treatments', treatmentRoutes);
-app.use('/api/v1/inventories', inventoryRoutes);
+app.use('/api/v1/inventaris', inventoryRoutes);
 
 // Dokumentasi API tidak ditampilkan di produksi (set ENABLE_DOCS=true kalau memang diperlukan)
 if (!isProd || process.env.ENABLE_DOCS === 'true') {

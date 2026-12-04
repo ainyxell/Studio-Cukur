@@ -227,6 +227,11 @@ export default function CustomerBookingView({
     }
   };
 
+  const selectedCardClass =
+    'bg-gradient-to-br from-[#0b0f16] via-[#101620] to-[#080b10] border-2 border-[#c2d4e6] ring-2 ring-[#9cb4cc]/65 text-white shadow-[0_10px_28px_rgba(0,0,0,0.55),0_0_12px_rgba(208,224,240,0.75),0_0_28px_rgba(156,180,204,0.85),inset_0_0_16px_rgba(176,198,220,0.2)]';
+  const selectedPillClass =
+    'bg-[#8da6c1]/30 text-[#eef4fa] border border-[#c2d4e6]/80 shadow-[0_0_12px_rgba(176,198,220,0.55)]';
+
   return (
     <div className="w-full max-w-full min-w-0 bg-transparent flex-grow overflow-x-hidden">
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-8 pb-28 sm:pb-16 flex-1 flex flex-col min-w-0">
@@ -285,9 +290,9 @@ export default function CustomerBookingView({
                       key={d.id}
                       type="button"
                       onClick={() => setSelectedDate(d.id)}
-                      className={`group relative flex flex-col items-center justify-center p-2 sm:p-3.5 rounded-lg sm:rounded-2xl transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1 hover:scale-[1.03] active:scale-95 shadow-md ${isSelected
-                        ? 'bg-[#18212c] border-2 border-[#7b92ad] shadow-[0_12px_30px_rgba(0,0,0,0.35),0_0_20px_rgba(123,146,173,0.3)] text-white'
-                        : 'metallic-glass bg-[#1c2432]/95 border border-white/20 text-slate-300 hover:border-slate-300/40 hover:bg-[#1c2635] hover:text-white hover:shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.2)]'
+                      className={`group relative flex flex-col items-center justify-center p-2 sm:p-3.5 rounded-lg sm:rounded-2xl transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1 hover:scale-[1.03] active:scale-95 ${isSelected
+                        ? selectedCardClass
+                        : 'metallic-glass shadow-md bg-[#1c2432]/95 border border-white/20 text-slate-300 hover:border-slate-300/40 hover:bg-[#1c2635] hover:text-white hover:shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.2)]'
                         }`}
                     >
                       {d.badge && (
@@ -329,7 +334,7 @@ export default function CustomerBookingView({
                   Belum ada layanan aktif di database.
                 </div>
               ) : (
-                <div className="max-h-[250px] sm:max-h-[350px] overflow-y-auto p-1.5 sm:p-2.5 pr-2 sm:pr-3 space-y-2 scroll-py-2 [scrollbar-width:thin] [scrollbar-color:rgba(123,146,173,0.5)_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-black/20 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
+                <div className="max-h-[250px] sm:max-h-[350px] overflow-y-auto px-3.5 sm:px-5 py-3 sm:py-4 space-y-3 scroll-py-4 [scrollbar-width:thin] [scrollbar-color:rgba(123,146,173,0.5)_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-black/20 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
                   {treatments.map((t) => {
                     const isSelected = selectedTreatmentId === t.id;
                     const tBlocks = Math.max(
@@ -349,44 +354,49 @@ export default function CustomerBookingView({
                             setSelectedTreatmentId(t.id);
                           }
                         }}
-                        className={`group relative flex items-center justify-between p-2.5 sm:px-4 sm:py-3 rounded-lg sm:rounded-xl cursor-pointer transition-all duration-200 ease-out border shadow-md hover:scale-[1.01] active:scale-[0.99] ${isSelected
-                          ? 'bg-[#18212c] border-2 border-[#7b92ad] text-white shadow-[0_8px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(123,146,173,0.25)]'
-                          : 'metallic-glass bg-[#1c2432]/95 border border-white/20 text-slate-300 hover:border-slate-300/40 hover:bg-[#1c2635] hover:text-white hover:shadow-[0_8px_20px_rgba(0,0,0,0.35),0_0_12px_rgba(155,183,212,0.18)]'
+                        className={`group relative flex items-center justify-between p-2.5 sm:px-4 sm:py-3 rounded-lg sm:rounded-xl cursor-pointer transition-all duration-200 ease-out border hover:scale-[1.01] active:scale-[0.99] ${isSelected
+                          ? selectedCardClass
+                          : 'metallic-glass shadow-md bg-[#1c2432]/95 border border-white/20 text-slate-300 hover:border-slate-300/40 hover:bg-[#1c2635] hover:text-white hover:shadow-[0_8px_20px_rgba(0,0,0,0.35),0_0_12px_rgba(155,183,212,0.18)]'
                           }`}
                       >
                         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                           <div
-                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${isSelected ? 'border-[#7b92ad] bg-[#7b92ad]' : 'border-white/30 bg-transparent'
+                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-all ${isSelected ? 'border-[#b8cadc] bg-[#8da3bc] shadow-[0_0_10px_rgba(156,180,204,0.75)]' : 'border-white/30 bg-transparent'
                               }`}
                           >
-                            {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-neutral-900" />}
+                            {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#0d1219]" />}
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                              <span className="text-[9px] sm:text-[10px] font-label font-bold text-slate-400 uppercase tracking-wider">
+                              <span className={`text-[9px] sm:text-[10px] font-label font-bold uppercase tracking-wider ${isSelected ? 'text-[#b8cadc]' : 'text-slate-400'}`}>
                                 {namaKategoriSingkat(kategoriLayanan(t.nama_treatment))}
                               </span>
-                              <span className="text-slate-600 text-[10px] sm:text-xs">•</span>
-                              <span className="text-[9px] sm:text-[10px] font-label font-bold text-[#9cb4cc] uppercase tracking-wider">
+                              <span className="text-slate-500 text-[10px] sm:text-xs">•</span>
+                              <span className={`text-[9px] sm:text-[10px] font-label font-bold uppercase tracking-wider ${isSelected ? 'text-[#cbd9e6]' : 'text-[#9cb4cc]'}`}>
                                 {t.durasi} MENIT
                               </span>
                               {tBlocks > 1 && (
                                 <>
-                                  <span className="text-slate-600 text-[10px] sm:text-xs">•</span>
+                                  <span className="text-slate-500 text-[10px] sm:text-xs">•</span>
                                   <span className="text-[9px] sm:text-[10px] font-label font-bold text-slate-300 uppercase tracking-wider">
                                     {tBlocks} BLOK
                                   </span>
                                 </>
                               )}
+                              {isSelected && (
+                                <span className={`px-1.5 py-0.5 rounded-full text-[8px] sm:text-[9px] font-label font-bold uppercase tracking-wider ${selectedPillClass}`}>
+                                  DIPILIH
+                                </span>
+                              )}
                             </div>
-                            <h3 className="font-headline font-bold text-xs sm:text-sm text-white group-hover:text-blue-100 transition-colors leading-snug truncate sm:whitespace-normal">
+                            <h3 className="font-headline font-bold text-xs sm:text-sm text-white group-hover:text-slate-100 transition-colors leading-snug truncate sm:whitespace-normal">
                               {t.nama_treatment}
                             </h3>
                           </div>
                         </div>
 
                         <div className="text-right shrink-0 pl-2 sm:pl-3">
-                          <span className="font-headline font-black text-xs sm:text-base text-[#9cb4cc] tabular-nums block transition-transform duration-200 ease-out group-hover:scale-105 group-hover:text-blue-300">
+                          <span className={`font-headline font-black text-xs sm:text-base tabular-nums block transition-transform duration-200 ease-out group-hover:scale-105 ${isSelected ? 'text-[#cbd9e6] drop-shadow-[0_0_8px_rgba(156,180,204,0.4)]' : 'text-[#9cb4cc] group-hover:text-[#b8cadc]'}`}>
                             Rp {Number(t.harga).toLocaleString('id-ID')}
                           </span>
                         </div>
@@ -413,9 +423,6 @@ export default function CustomerBookingView({
                     </span>
                   )}
                 </div>
-                <span className="font-label text-[10px] sm:text-xs text-slate-600 font-bold uppercase tracking-wider">
-                  Tutup {jamTutupTampil} WIB
-                </span>
               </div>
 
               {loadingSlots ? (
@@ -449,14 +456,14 @@ export default function CustomerBookingView({
                     const orderInHover = isInHoverRange && hoveredBlok !== null ? s.blok - hoveredBlok + 1 : 0;
 
                     const cardClass = isInSelectedRange
-                      ? 'bg-[#18212c] border-2 border-[#7b92ad] text-white shadow-[0_12px_25px_rgba(0,0,0,0.35),0_0_20px_rgba(123,146,173,0.25)] cursor-pointer'
+                      ? `${selectedCardClass} cursor-pointer`
                       : isInHoverRange
                         ? 'bg-[#1a2434] border-2 border-[#7b92ad]/70 text-white -translate-y-1 scale-[1.03] shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.22)] cursor-pointer'
                         : !available
-                          ? 'bg-[#181515]/90 border-red-500/30 opacity-75 cursor-not-allowed'
+                          ? 'bg-[#181515]/90 border-red-500/30 opacity-75 shadow-md cursor-not-allowed'
                           : !canStartHere
-                            ? 'bg-[#141a24]/75 border-white/10 opacity-60 cursor-not-allowed'
-                            : 'metallic-glass bg-[#1c2432]/95 border border-white/20 hover:border-slate-300/40 hover:bg-[#1a2332] text-white cursor-pointer hover:-translate-y-1 hover:scale-[1.03] active:scale-95 hover:shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.2)]';
+                            ? 'bg-[#141a24]/75 border-white/10 opacity-60 shadow-md cursor-not-allowed'
+                            : 'metallic-glass shadow-md bg-[#1c2432]/95 border border-white/20 hover:border-slate-300/40 hover:bg-[#1a2332] text-white cursor-pointer hover:-translate-y-1 hover:scale-[1.03] active:scale-95 hover:shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.2)]';
 
                     const badgeText = isInSelectedRange
                       ? neededBlocks > 1
@@ -492,12 +499,12 @@ export default function CustomerBookingView({
                         onClick={() => {
                           if (canStartHere) setSelectedBlok(s.blok);
                         }}
-                        className={`group relative flex flex-col p-2 sm:p-3.5 rounded-lg sm:rounded-2xl text-left transition-all duration-300 ease-out backdrop-blur-md shadow-md border ${cardClass}`}
+                        className={`group relative flex flex-col p-2 sm:p-3.5 rounded-lg sm:rounded-2xl text-left transition-all duration-300 ease-out backdrop-blur-md border ${cardClass}`}
                       >
                         <div className="flex items-center justify-between mb-1 sm:mb-1.5">
                           <span
                             className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${isInSelectedRange
-                              ? 'bg-[#7b92ad] animate-ping'
+                              ? 'bg-[#9cb4cc] shadow-[0_0_8px_rgba(156,180,204,0.85)] animate-ping'
                               : isInHoverRange
                                 ? 'bg-[#9cb4cc]'
                                 : !available
@@ -509,7 +516,7 @@ export default function CustomerBookingView({
                           />
                           <span
                             className={`text-[8px] sm:text-[9px] font-label font-bold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full ${isInSelectedRange
-                              ? 'bg-[#7b92ad]/25 text-white border border-[#7b92ad]/60'
+                              ? selectedPillClass
                               : !available
                                 ? 'bg-red-950 text-red-300 border border-red-800/40'
                                 : !canStartHere
