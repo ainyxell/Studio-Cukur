@@ -577,7 +577,7 @@ export default function AdminLiveAntreanView() {
               </div>
             )}
 
-            <form onSubmit={handleManualSubmit} className="space-y-3 text-xs">
+            <form noValidate onSubmit={handleManualSubmit} className="space-y-3 text-xs">
               <div>
                 <label className="block font-bold uppercase text-slate-300 mb-1">Nama Pelanggan</label>
                 <input

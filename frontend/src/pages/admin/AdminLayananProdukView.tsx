@@ -41,6 +41,7 @@ export default function AdminLayananProdukView() {
   const [categoryFilter, setCategoryFilter] = useState<'SEMUA' | KategoriLayanan>('SEMUA');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [modalError, setModalError] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState<Treatment | null>(null);
   const [form, setForm] = useState({
@@ -79,12 +80,14 @@ export default function AdminLayananProdukView() {
 
   const openAdd = () => {
     setEditingItem(null);
+    setModalError('');
     setForm({ nama_treatment: '', deskripsi: '', harga: '', durasi: '' });
     setShowModal(true);
   };
 
   const openEdit = (item: Treatment) => {
     setEditingItem(item);
+    setModalError('');
     setForm({
       nama_treatment: item.nama_treatment,
       deskripsi: item.deskripsi || '',
@@ -96,14 +99,37 @@ export default function AdminLayananProdukView() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setModalError('');
+
+    const cleanName = form.nama_treatment.trim();
+    const cleanDesc = form.deskripsi.trim();
+    const hargaNum = Number(form.harga);
+    const durasiNum = Number(form.durasi);
+
+    if (cleanName.length < 2) {
+      setModalError('Nama layanan wajib diisi minimal 2 karakter.');
+      return;
+    }
+    if (!cleanDesc) {
+      setModalError('Deskripsi layanan wajib diisi.');
+      return;
+    }
+    if (form.harga.trim() === '' || !Number.isFinite(hargaNum) || hargaNum < 1 || hargaNum > 1000000) {
+      setModalError('Harga harus berupa angka valid antara Rp 1 sampai Rp 1.000.000.');
+      return;
+    }
+    if (form.durasi.trim() === '' || !Number.isInteger(durasiNum) || durasiNum < 10 || durasiNum > 180) {
+      setModalError('Durasi harus berupa angka bulat antara 10 sampai 180 menit.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload = {
-        nama_treatment: form.nama_treatment.trim(),
-        deskripsi: form.deskripsi.trim(),
-        harga: Number(form.harga),
-        durasi: Number(form.durasi),
+        nama_treatment: cleanName,
+        deskripsi: cleanDesc,
+        harga: hargaNum,
+        durasi: durasiNum,
       };
       if (editingItem) {
         await api.patch(`/treatments/${editingItem.id}`, payload);
@@ -115,7 +141,7 @@ export default function AdminLayananProdukView() {
       await fetchTreatments();
     } catch (err: any) {
       setSubmitting(false);
-      setError(err.response?.data?.message || 'Gagal menyimpan layanan.');
+      setModalError(err.response?.data?.message || 'Gagal menyimpan layanan.');
     }
   };
 
@@ -381,7 +407,13 @@ export default function AdminLayananProdukView() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+            {modalError && (
+              <div className="p-3 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs">
+                {modalError}
+              </div>
+            )}
+
+            <form noValidate onSubmit={handleSubmit} className="space-y-3 text-xs">
               <div>
                 <label className="block font-bold uppercase text-slate-300 mb-1">Nama Layanan</label>
                 <input

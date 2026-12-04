@@ -262,7 +262,7 @@ export default function CustomerBookingView({
         )}
 
         {/* Main Two-Column Workflow Layout */}
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 items-start">
+        <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 items-start">
           {/* LEFT WORKFLOW COLUMN */}
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 sm:gap-8">
             {/* 1. PILIH TANGGAL KUNJUNGAN */}

@@ -76,14 +76,32 @@ export default function AdminKelolaView() {
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAddError('');
+
+    const username = addForm.username.trim().toLowerCase();
+    const full_name = addForm.full_name.trim();
+    const email = addForm.email.trim().toLowerCase();
+    const no_whatsapp = addForm.no_whatsapp.trim();
+
+    if (username.length < 3) {
+      setAddError('Username minimal 3 karakter.');
+      return;
+    }
+    if (!full_name) {
+      setAddError('Nama lengkap wajib diisi.');
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setAddError('Format alamat email tidak valid.');
+      return;
+    }
+    if (!no_whatsapp) {
+      setAddError('Nomor WhatsApp wajib diisi.');
+      return;
+    }
+
     setAddSubmitting(true);
     try {
-      const payload = {
-        username: addForm.username.trim().toLowerCase(),
-        full_name: addForm.full_name.trim(),
-        email: addForm.email.trim().toLowerCase(),
-        no_whatsapp: addForm.no_whatsapp.trim(),
-      };
+      const payload = { username, full_name, email, no_whatsapp };
 
       const res = await api.post('/admins', payload);
       setNotice({ message: res.data?.message || 'Admin baru berhasil dibuat!', variant: 'success' });
@@ -102,13 +120,27 @@ export default function AdminKelolaView() {
     e.preventDefault();
     if (!editingAdmin) return;
     setEditError('');
+
+    const full_name = editForm.full_name.trim();
+    const email = editForm.email.trim().toLowerCase();
+    const no_whatsapp = editForm.no_whatsapp.trim();
+
+    if (!full_name) {
+      setEditError('Nama lengkap wajib diisi.');
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setEditError('Format alamat email tidak valid.');
+      return;
+    }
+    if (!no_whatsapp) {
+      setEditError('Nomor WhatsApp wajib diisi.');
+      return;
+    }
+
     setEditSubmitting(true);
     try {
-      const payload = {
-        full_name: editForm.full_name.trim(),
-        email: editForm.email.trim().toLowerCase(),
-        no_whatsapp: editForm.no_whatsapp.trim(),
-      };
+      const payload = { full_name, email, no_whatsapp };
 
       await api.patch(`/admins/${editingAdmin.id}/profile`, payload);
       setNotice({ message: `Profil admin ${editingAdmin.username} berhasil diperbarui.`, variant: 'success' });
@@ -502,7 +534,7 @@ export default function AdminKelolaView() {
               </div>
             )}
 
-            <form onSubmit={handleAddSubmit} className="space-y-3.5">
+            <form noValidate onSubmit={handleAddSubmit} className="space-y-3.5">
               <div>
                 <label className="block text-[11px] font-headline uppercase font-bold text-slate-300 mb-1">
                   Username <span className="text-rose-400">*</span>
@@ -615,7 +647,7 @@ export default function AdminKelolaView() {
               </div>
             )}
 
-            <form onSubmit={handleEditSubmit} className="space-y-3.5">
+            <form noValidate onSubmit={handleEditSubmit} className="space-y-3.5">
               <div>
                 <label className="block text-[11px] font-headline uppercase font-bold text-slate-300 mb-1">
                   Nama Lengkap

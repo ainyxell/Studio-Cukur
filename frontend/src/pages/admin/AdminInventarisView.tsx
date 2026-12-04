@@ -167,14 +167,32 @@ export default function AdminInventarisView() {
     e.preventDefault();
     if (!canManage) return;
     setModalError('');
+
+    const cleanNama = form.nama_barang.trim();
+    const cleanKategori = form.kategori.trim();
+    const jumlahNum = Number(form.jumlah);
+
+    if (cleanNama.length < 2) {
+      setModalError('Nama barang minimal 2 karakter.');
+      return;
+    }
+    if (cleanKategori.length < 2) {
+      setModalError('Kategori barang minimal 2 karakter.');
+      return;
+    }
+    if (form.jumlah.trim() === '' || !Number.isFinite(jumlahNum) || jumlahNum < 0) {
+      setModalError('Jumlah harus berupa angka valid minimal 0.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload = {
-        nama_barang: form.nama_barang.trim(),
-        kategori: form.kategori.trim(),
+        nama_barang: cleanNama,
+        kategori: cleanKategori,
         kondisi: form.kondisi,
         satuan: form.satuan.trim(),
-        jumlah: Math.max(0, Math.floor(Number(form.jumlah))),
+        jumlah: Math.floor(jumlahNum),
       };
       if (editingItem) {
         const res = await api.patch(`/inventaris/${editingItem.id}`, payload);
@@ -549,7 +567,7 @@ export default function AdminInventarisView() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+            <form noValidate onSubmit={handleSubmit} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold uppercase text-slate-300 mb-1">Nama Barang</label>
                 <input

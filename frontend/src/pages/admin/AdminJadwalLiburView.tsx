@@ -837,7 +837,7 @@ export default function AdminJadwalLiburView() {
               </div>
             )}
 
-            <form onSubmit={handleSaveEdit} className="space-y-3.5 text-xs">
+            <form noValidate onSubmit={handleSaveEdit} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold uppercase text-slate-300 mb-1">Kategori</label>
                 <select
