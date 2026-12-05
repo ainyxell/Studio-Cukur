@@ -16,7 +16,6 @@ import CustomerPortal from './pages/customer/CustomerPortal';
 // Halaman Admin Portal:
 import AdminPortal from './pages/admin/AdminPortal';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import api from './services/api';
 
 function getInitialPage(): string {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -37,8 +36,6 @@ function AppContent({
   setCurrentPage: (page: string) => void;
 }) {
   const { user, loading, logout } = useAuth();
-  const [isQueueClosed, setIsQueueClosed] = useState<boolean | null>(null)
-  const [queueClosedReason, setQueueClosedReason] = useState('');
 
   // Guard /admin dan /customer berdasarkan hasil GET /auth/me
   useEffect(() => {
@@ -52,38 +49,6 @@ function AppContent({
       setCurrentPage('login');
     }
   }, [currentPage, user, loading, setCurrentPage]);
-
-  // Status buka/tutup studio mengikuti backend dan database
-  useEffect(() => {
-    let active = true;
-
-    const fetchStatus = () => {
-      api.get('/queues/live')
-        .then((res) => {
-          if (!active) return;
-          const openNow =
-            typeof res.data?.buka_sekarang === 'boolean'
-              ? res.data.buka_sekarang
-              : typeof res.data?.buka === 'boolean'
-                ? res.data.buka
-                : null;
-          setIsQueueClosed(openNow === null ? null : !openNow);
-          setQueueClosedReason(res.data?.alasan_tutup || '');
-        })
-        .catch(() => {
-          if (!active) return;
-          setIsQueueClosed(null);
-          setQueueClosedReason('');
-        });
-    };
-
-    fetchStatus();
-    const timer = setInterval(fetchStatus, 60000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, []);
 
   // Interactive mouse & touch light follower across homescreen and portals
   useEffect(() => {
@@ -324,26 +289,6 @@ function AppContent({
       {/* Dynamic spotlight layer that follows mouse cursor */}
       <div className="cursor-spotlight-overlay" aria-hidden="true" />
       <Navbar onLoginClick={handlePortalEntry} onLogout={logout} />
-
-      {/* Operational Alert Banner: Antrean Ditutup Sementara */}
-      {isQueueClosed === true && (
-        <div className="w-full bg-[#28151a]/95 border-b border-[#c97885]/40 text-[#f0c4cb] shadow-[0_4px_25px_rgba(158,53,70,0.3)] backdrop-blur-md fixed top-16 sm:top-20 left-0 right-0 z-40 animate-fadeSlide">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-3 text-xs sm:text-sm">
-            <div>
-              <span className="font-headline font-black uppercase tracking-wider text-[#e08a98] mr-2 text-xs sm:text-sm">
-                PEMBERITAHUAN STUDIO:
-              </span>
-              <span className="font-body text-slate-200 text-xs sm:text-sm">
-                Penerimaan antrean saat ini <strong>ditutup sementara</strong>
-                {queueClosedReason ? ` (${queueClosedReason})` : ''}. Pengambilan nomor antrean baru dan booking dijeda hingga sesi pelayanan dibuka kembali.
-              </span>
-            </div>
-            <span className="shrink-0 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-headline font-black uppercase tracking-wider bg-[#9e3546]/25 border border-[#c97885]/40 text-[#f0c4cb] shadow-sm hidden md:inline-block">
-              DITANGGUHKAN
-            </span>
-          </div>
-        </div>
-      )}
 
       <main className="flex-1 w-full">
         <HeroSection />
