@@ -46,7 +46,7 @@ const MANUAL_ERRORS: Record<string, [number, string]> = {
   SLOT_TAKEN: [409, 'Blok waktu sudah terisi (atau bentrok dengan antrean multi-blok)'],
 };
 
-// POST /queues/manual  (Admin, SuperAdmin) - antrean walk-in tanpa akun, atau untuk akun yang sudah ada
+// POST /queues/manual  (Admin) - antrean walk-in tanpa akun, atau untuk akun yang sudah ada
 export const createManualQueue = async (req: Request, res: Response): Promise<void> => {
   const body = manualQueueSchema.safeParse(req.body);
   if (!body.success) {

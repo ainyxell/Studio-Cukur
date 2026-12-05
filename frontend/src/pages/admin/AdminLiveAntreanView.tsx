@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
 import { getNext7DaysWIB } from '../../lib/jam';
+import { useAuth } from '../../context/AuthContext';
 import LiveQueueFilterBar, { filterQueueRows } from '../../components/LiveQueueFilterBar';
 
 function addDaysYyyyMmDd(dateStr: string, offsetDays: number): string {
@@ -10,6 +11,8 @@ function addDaysYyyyMmDd(dateStr: string, offsetDays: number): string {
 }
 
 export default function AdminLiveAntreanView() {
+  const { user } = useAuth();
+  const isSuperAdmin = String(user?.role || '').toLowerCase() === 'superadmin';
   const days = useMemo(() => getNext7DaysWIB(), []);
   const todayStr = days[0].id;
   const maxWalkInDate = useMemo(() => addDaysYyyyMmDd(todayStr, 7), [todayStr]);
@@ -285,18 +288,20 @@ export default function AdminLiveAntreanView() {
           >
             Refresh
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setManualError('');
-              setManualForm((f) => ({ ...f, tanggal: selectedDate }));
-              setShowManualModal(true);
-            }}
-            className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 hover:shadow-[0_10px_25px_rgba(0,0,0,0.35)] hover:scale-[1.02] active:scale-95 transition-all duration-200 flex items-center gap-1.5"
-          >
-            <span className="material-symbols-outlined text-[16px]">add</span>
-            <span>Walk-In</span>
-          </button>
+          {!isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setManualError('');
+                setManualForm((f) => ({ ...f, tanggal: selectedDate }));
+                setShowManualModal(true);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 hover:shadow-[0_10px_25px_rgba(0,0,0,0.35)] hover:scale-[1.02] active:scale-95 transition-all duration-200 flex items-center gap-1.5"
+            >
+              <span className="material-symbols-outlined text-[16px]">add</span>
+              <span>Walk-In</span>
+            </button>
+          )}
         </div>
       </div>
 

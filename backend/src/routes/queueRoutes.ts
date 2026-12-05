@@ -147,7 +147,7 @@ router.delete('/:id', auth, requireRole('User'), cancelQueue);
  * @openapi
  * /api/v1/queues/manual:
  *   post:
- *     summary: Input antrean manual / walk-in (Admin, SuperAdmin)
+ *     summary: Input antrean manual / walk-in (Admin)
  *     description: >
  *       Isi customer_id (akun yang sudah ada) ATAU nama (walk-in tanpa akun), tidak keduanya. Jumlah blok
  *       mengikuti durasi treatment (maksimal 4 blok berurutan). Admin boleh memilih blok yang sedang
@@ -175,13 +175,13 @@ router.delete('/:id', auth, requireRole('User'), cancelQueue);
  *       400:
  *         description: Input tidak valid
  *       403:
- *         description: Bukan Admin atau SuperAdmin
+ *         description: Bukan Admin
  *       404:
  *         description: Treatment atau akun customer tidak ditemukan
  *       409:
  *         description: Blok terisi atau sudah selesai, tanggal tutup, atau customer sudah punya antrean hari itu
  */
-router.post('/manual', auth, requireRole('Admin', 'SuperAdmin'), createManualQueue);
+router.post('/manual', auth, requireRole('Admin'), createManualQueue);
 
 /**
  * @openapi
