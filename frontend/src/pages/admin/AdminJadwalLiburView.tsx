@@ -567,7 +567,7 @@ export default function AdminJadwalLiburView() {
         <form
           noValidate
           onSubmit={handleApplyHoliday}
-          className="lg:col-span-7 metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl space-y-4 text-white transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300/40 hover:bg-[#1c2635] hover:shadow-[0_24px_50px_rgba(0,0,0,0.4),0_0_24px_rgba(155,183,212,0.2)]"
+          className="lg:col-span-7 lg:self-stretch metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-2xl flex flex-col gap-4 text-white transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300/40 hover:bg-[#1c2635] hover:shadow-[0_24px_50px_rgba(0,0,0,0.4),0_0_24px_rgba(155,183,212,0.2)]"
         >
           <div>
             <span className="block text-[10px] font-headline font-bold uppercase tracking-widest text-slate-400">
@@ -673,7 +673,7 @@ export default function AdminJadwalLiburView() {
           </div>
 
           {canManage ? (
-            <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-1 lg:mt-auto">
               <button
                 type="button"
                 onClick={handleResetDraft}
@@ -691,7 +691,7 @@ export default function AdminJadwalLiburView() {
               </button>
             </div>
           ) : (
-            <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-400">
+            <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-400 lg:mt-auto">
               Mode lihat saja: SuperAdmin tidak dapat mengubah jadwal operasional atau libur.
             </div>
           )}
