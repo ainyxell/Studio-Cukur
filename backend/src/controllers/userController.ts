@@ -272,6 +272,16 @@ const TRANSACTIONS_COUNT_SQL = `
     AND ($2::text = 'semua' OR $2::text = 'layanan')
     AND ($3::text IS NULL OR b.status = $3::text)`;
 
+// Ringkasan kunjungan yang sudah selesai untuk kartu riwayat
+const TRANSACTIONS_SUMMARY_SQL = `
+  SELECT COUNT(*) AS total_kunjungan,
+         COALESCE(SUM(b.harga), 0) AS total_pembayaran,
+         MAX(b.tanggal)::text AS kunjungan_terakhir
+  FROM bookings b
+  WHERE b.customer_id = $1
+    AND ($2::text = 'semua' OR $2::text = 'layanan')
+    AND b.status = 'Selesai'`;
+
 // GET /users/:id/transactions  (Customer, hanya dirinya sendiri) - riwayat layanan
 export const getTransactions = async (req: Request, res: Response): Promise<void> => {
   const id = idParamSchema.safeParse(req.params);
@@ -294,6 +304,7 @@ export const getTransactions = async (req: Request, res: Response): Promise<void
     const filter = [id.data.id, jenis, status ?? null];
     const total = Number((await pool.query(TRANSACTIONS_COUNT_SQL, filter)).rows[0].count);
     const rows = (await pool.query(TRANSACTIONS_SQL, [...filter, limit, (page - 1) * limit])).rows;
+    const summaryRow = (await pool.query(TRANSACTIONS_SUMMARY_SQL, [id.data.id, jenis])).rows[0];
 
     const data = rows.map((r) => ({
       jenis: r.jenis,
@@ -309,6 +320,11 @@ export const getTransactions = async (req: Request, res: Response): Promise<void
 
     res.json({
       data,
+      summary: {
+        total_kunjungan: Number(summaryRow?.total_kunjungan || 0),
+        total_pembayaran: Number(summaryRow?.total_pembayaran || 0),
+        kunjungan_terakhir: summaryRow?.kunjungan_terakhir || null,
+      },
       pagination: { page, limit, total, total_pages: Math.ceil(total / limit) },
     });
   } catch (err) {

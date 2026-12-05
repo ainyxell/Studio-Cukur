@@ -184,13 +184,30 @@ export const updateAdminProfile = async (req: Request, res: Response): Promise<v
   }
 
   try {
+    // Email harus unik di ketiga tabel akun, kecuali milik admin ini sendiri
+    if (body.data.email) {
+      const ada = await pool.query(
+        `SELECT 1 FROM super_admin WHERE email = $1
+         UNION ALL SELECT 1 FROM admin WHERE email = $1 AND admin_id <> $2
+         UNION ALL SELECT 1 FROM users WHERE email = $1
+         LIMIT 1`,
+        [body.data.email, id.data.id]
+      );
+      if (ada.rows.length > 0) {
+        res.status(409).json({ message: 'Email sudah terdaftar' });
+        return;
+      }
+    }
+
     const admin = await withTx(actorOf(req), async (c) => {
       const r = await c.query(
         `UPDATE admin
-         SET full_name = COALESCE($2, full_name), no_whatsapp = COALESCE($3, no_whatsapp)
+         SET full_name = COALESCE($2, full_name),
+             no_whatsapp = COALESCE($3, no_whatsapp),
+             email = COALESCE($4, email)
          WHERE admin_id = $1
          RETURNING ${ADMIN_FIELDS}`,
-        [id.data.id, body.data.full_name ?? null, body.data.no_whatsapp ?? null]
+        [id.data.id, body.data.full_name ?? null, body.data.no_whatsapp ?? null, body.data.email ?? null]
       );
       return r.rows[0];
     });
@@ -199,7 +216,11 @@ export const updateAdminProfile = async (req: Request, res: Response): Promise<v
       return;
     }
     res.json({ message: 'Profil admin berhasil diperbarui', data: admin });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === '23505') {
+      res.status(409).json({ message: 'Email sudah terdaftar' });
+      return;
+    }
     serverError(res, err);
   }
 };

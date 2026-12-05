@@ -2,27 +2,20 @@ import { useState, useEffect } from 'react'
 import api from '../services/api'
 import Section from '../components/Section'
 import Reveal from '../components/Reveal'
-import { getStudioQueueClosed, subscribeStudioQueueStatus } from '../utils/studioStorage'
 
 const badge = {
     dilayani: ['SEDANG DILAYANI', 'bg-white font-extrabold text-neutral-900 shadow-sm'],
-    dipanggil: ['DIPANGGIL', 'bg-blue-400 font-bold text-neutral-900'],
     menunggu: ['MENUNGGU', 'border border-white/10 bg-[#3d4b5c] font-semibold text-slate-200'],
     skip: ['DILEWATI', 'border border-white/10 font-semibold text-slate-400'],
     selesai: ['SELESAI', 'border border-white/10 bg-emerald-700/80 font-semibold text-emerald-100'],
-    batal: ['BATAL', 'border border-white/10 bg-rose-900/60 font-semibold text-rose-200'],
+    batal: ['BATAL', 'border border-[#c97885]/40 bg-[#9e3546]/25 font-semibold text-[#f0c4cb]'],
 }
 
 export default function QueueSection({ onBookingClick }) {
     const [queueList, setQueueList] = useState<any[]>([])
     const [isLive, setIsLive] = useState(false)
-    const [isQueueClosed, setIsQueueClosed] = useState(getStudioQueueClosed)
-
-    useEffect(() => {
-        return subscribeStudioQueueStatus((isClosed) => {
-            setIsQueueClosed(isClosed)
-        })
-    }, [])
+    const [isQueueClosed, setIsQueueClosed] = useState<boolean | null>(null)
+    const [alasanTutup, setAlasanTutup] = useState('')
 
     useEffect(() => {
         let isMounted = true
@@ -38,10 +31,23 @@ export default function QueueSection({ onBookingClick }) {
                     layanan: q.treatment || 'Layanan Studio',
                     status: String(q.status || 'menunggu').toLowerCase(),
                 }))
+                const openNow =
+                    typeof res.data?.buka_sekarang === 'boolean'
+                        ? res.data.buka_sekarang
+                        : typeof res.data?.buka === 'boolean'
+                            ? res.data.buka
+                            : null
                 setQueueList(mapped)
                 setIsLive(true)
+                setIsQueueClosed(openNow === null ? null : !openNow)
+                setAlasanTutup(res.data?.alasan_tutup || '')
             } catch {
-                if (isMounted) setQueueList([])
+                if (isMounted) {
+                    setQueueList([])
+                    setIsLive(false)
+                    setIsQueueClosed(null)
+                    setAlasanTutup('')
+                }
             }
         }
 
@@ -65,9 +71,9 @@ export default function QueueSection({ onBookingClick }) {
                             DAFTAR ANTREAN HARI INI
                         </h2>
                     </div>
-                    {isQueueClosed ? (
-                        <div className="inline-flex items-center gap-1.5 sm:gap-2 self-start rounded-full bg-rose-950/80 backdrop-blur-sm border border-rose-400/40 px-3 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold tracking-wider text-rose-200 shadow-[0_0_15px_rgba(244,63,94,0.3)] sm:self-auto">
-                            <span className="live-dot h-2 w-2 rounded-full bg-rose-400 shadow-[0_0_8px_#f43f5e] animate-pulse" />
+                    {isQueueClosed === true ? (
+                        <div className="inline-flex items-center gap-1.5 sm:gap-2 self-start rounded-full bg-[#28151a]/90 backdrop-blur-sm border border-[#c97885]/40 px-3 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold tracking-wider text-[#f0c4cb] shadow-[0_0_15px_rgba(158,53,70,0.35)] sm:self-auto">
+                            <span className="live-dot h-2 w-2 rounded-full bg-[#e08a98] shadow-[0_0_8px_#e08a98] animate-pulse" />
                             <span>PENERIMAAN DITANGGUHKAN</span>
                         </div>
                     ) : (
@@ -78,16 +84,16 @@ export default function QueueSection({ onBookingClick }) {
                     )}
                 </Reveal>
 
-                {isQueueClosed && (
+                {isQueueClosed === true && (
                     <Reveal delay={50}>
-                        <div className="flex items-center gap-3 p-3 sm:p-3.5 rounded-xl bg-[#201518]/90 border border-rose-500/35 text-rose-200 text-xs shadow-md backdrop-blur-sm">
-                            <span className="material-symbols-outlined text-rose-400 text-lg sm:text-xl shrink-0 animate-pulse">pause_circle</span>
+                        <div className="flex items-center gap-3 p-3 sm:p-3.5 rounded-xl bg-[#28151a]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs shadow-md backdrop-blur-sm">
+                            <span className="material-symbols-outlined text-[#e08a98] text-lg sm:text-xl shrink-0 animate-pulse">pause_circle</span>
                             <div>
-                                <span className="font-headline font-bold uppercase tracking-wider text-rose-300 block sm:inline mr-1.5">
+                                <span className="font-headline font-bold uppercase tracking-wider text-[#e08a98] block sm:inline mr-1.5">
                                     Penerimaan Antrean Ditutup Sementara:
                                 </span>
                                 <span className="text-slate-300 text-[11px] sm:text-xs">
-                                    Studio sedang penuh atau dalam masa istirahat operasional. Antrean yang sudah terdaftar tetap dilayani sesuai urutan.
+                                    {alasanTutup || 'Studio sedang penuh atau dalam masa istirahat operasional.'} Antrean yang sudah terdaftar tetap dilayani sesuai urutan.
                                 </span>
                             </div>
                         </div>
@@ -123,7 +129,7 @@ export default function QueueSection({ onBookingClick }) {
                                                         Antrean Sedang Kosong
                                                     </span>
                                                     <p className="mt-1 max-w-sm px-4 text-[11px] sm:text-xs leading-relaxed text-slate-400">
-                                                        Saat ini belum ada pelanggan yang mengantre. Silakan booking slot pangkas atau langsung datang ke studio.
+                                                        Saat ini belum ada pelanggan yang mengantre. Silakan booking antrean atau langsung datang ke studio.
                                                     </p>
                                                 </div>
                                             </td>

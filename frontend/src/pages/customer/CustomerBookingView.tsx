@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { kategoriLayanan, namaKategoriSingkat } from '../../lib/kategori';
+import { tanggalHariIni } from '../../lib/jam';
 
 interface Treatment {
   id: string;
@@ -29,23 +30,34 @@ interface DateItem {
   badge?: string;
 }
 
-function getNext7DaysWIB(): DateItem[] {
+interface DateStatus {
+  buka: boolean;
+  alasan: string | null;
+  tersedia: number;
+  belumDibuka: number;
+  total: number;
+  loading: boolean;
+}
+
+function getWeekDaysWIB(weekOffset: number): DateItem[] {
   const days = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
   const months = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
-  const now = new Date();
+  const todayId = tanggalHariIni();
+  const [ty, tm, td] = todayId.split('-').map(Number);
+  const todayMs = Date.UTC(ty, tm - 1, td);
+  const todayDow = new Date(todayMs).getUTCDay();
+  const mondayMs = todayMs - ((todayDow + 6) % 7) * 86400000 + weekOffset * 7 * 86400000;
   const list: DateItem[] = [];
   for (let i = 0; i < 7; i++) {
-    const d = new Date(now.getTime() + i * 86400000);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
+    const d = new Date(mondayMs + i * 86400000);
+    const id = d.toISOString().slice(0, 10);
     list.push({
-      id: `${yyyy}-${mm}-${dd}`,
-      day: days[d.getDay()],
-      date: dd,
-      month: months[d.getMonth()],
-      year: String(yyyy),
-      badge: i === 0 ? 'HARI INI' : undefined,
+      id,
+      day: days[d.getUTCDay()],
+      date: String(d.getUTCDate()).padStart(2, '0'),
+      month: months[d.getUTCMonth()],
+      year: String(d.getUTCFullYear()),
+      badge: id === todayId ? 'HARI INI' : undefined,
     });
   }
   return list;
@@ -92,11 +104,16 @@ export default function CustomerBookingView({
   const { user } = useAuth();
   const userName = user?.fullName || 'Pelanggan';
 
-  const dates = useMemo(() => getNext7DaysWIB(), []);
+  const todayStr = useMemo(() => tanggalHariIni(), []);
+  const [weekOffset, setWeekOffset] = useState(0);
+  const dates = useMemo(() => getWeekDaysWIB(weekOffset), [weekOffset]);
+  const [dateStatus, setDateStatus] = useState<Record<string, DateStatus>>({});
   const [treatments, setTreatments] = useState<Treatment[]>([]);
   const [loadingTreatments, setLoadingTreatments] = useState(true);
   const [selectedTreatmentId, setSelectedTreatmentId] = useState('');
-  const [selectedDate, setSelectedDate] = useState(dates[0].id);
+  const [selectedDate, setSelectedDate] = useState(
+    () => dates.find((d) => d.id === todayStr)?.id || dates[0].id
+  );
 
   const [slots, setSlots] = useState<SlotItem[]>([]);
   const [slotMeta, setSlotMeta] = useState<{
@@ -132,6 +149,82 @@ export default function CustomerBookingView({
       .catch(() => setTreatments([]))
       .finally(() => setLoadingTreatments(false));
   }, [preselectedTreatment]);
+
+  // Ambil status setiap tanggal pada minggu yang ditampilkan (buka/tutup/penuh)
+  useEffect(() => {
+    let active = true;
+    const ids = dates.map((d) => d.id);
+    setDateStatus((prev) => {
+      const next: Record<string, DateStatus> = {};
+      ids.forEach((id) => {
+        next[id] = prev[id] || { buka: false, alasan: null, tersedia: 0, belumDibuka: 0, total: 0, loading: true };
+      });
+      return next;
+    });
+
+    Promise.all(
+      ids.map(async (id) => {
+        if (id < todayStr) {
+          return [id, { buka: false, alasan: null, tersedia: 0, belumDibuka: 0, total: 0, loading: false }] as const;
+        }
+        try {
+          const res = await api.get('/queues/slots', { params: { tanggal: id } });
+          const slots = Array.isArray(res.data?.data) ? res.data.data : [];
+          return [
+            id,
+            {
+              buka: Boolean(res.data?.buka),
+              alasan: res.data?.alasan_tutup || null,
+              tersedia: slots.filter((s: any) => s.status === 'tersedia').length,
+              belumDibuka: slots.filter((s: any) => s.status === 'belum_dibuka').length,
+              total: slots.length,
+              loading: false,
+            },
+          ] as const;
+        } catch {
+          return [
+            id,
+            { buka: false, alasan: 'Gagal memuat status tanggal', tersedia: 0, belumDibuka: 0, total: 0, loading: false },
+          ] as const;
+        }
+      })
+    ).then((entries) => {
+      if (!active) return;
+      setDateStatus(Object.fromEntries(entries));
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [dates, todayStr]);
+
+  const isDateSelectable = (id: string): boolean => {
+    if (id < todayStr) return false;
+    const status = dateStatus[id];
+    return Boolean(status && !status.loading && status.buka && status.tersedia > 0);
+  };
+
+  // Pilih hari ini jika bisa dibooking; kalau tidak, tanggal tersedia pertama
+  useEffect(() => {
+    if (dates.length === 0) return;
+    if (isDateSelectable(selectedDate)) return;
+
+    const stillLoading = Object.values(dateStatus).some((s) => s.loading);
+    if (stillLoading) {
+      const today = dates.find((d) => d.id === todayStr);
+      if (today && selectedDate !== today.id) setSelectedDate(today.id);
+      return;
+    }
+
+    const firstAvailable = dates.find((d) => isDateSelectable(d.id));
+    if (firstAvailable) {
+      if (selectedDate !== firstAvailable.id) setSelectedDate(firstAvailable.id);
+      return;
+    }
+
+    const firstNonPast = dates.find((d) => d.id >= todayStr);
+    if (firstNonPast && selectedDate !== firstNonPast.id) setSelectedDate(firstNonPast.id);
+  }, [dates, dateStatus, selectedDate, todayStr]);
 
   // Ambil daftar slot blok waktu berdasarkan tanggal dari database
   useEffect(() => {
@@ -186,6 +279,21 @@ export default function CustomerBookingView({
       ? slots[selectedStartIndex + neededBlocks - 1]
       : selectedSlot;
   const selectedDateObj = dates.find((d) => d.id === selectedDate) || dates[0];
+  const weekLabel = useMemo(() => {
+    if (dates.length < 7) return '';
+    const first = dates[0];
+    const last = dates[6];
+    return first.month === last.month && first.year === last.year
+      ? `${first.month} ${first.year}`
+      : `${first.month} ${first.year} – ${last.month} ${last.year}`;
+  }, [dates]);
+  const changeWeek = (offset: number) => {
+    if (offset === weekOffset) return;
+    const targetDates = getWeekDaysWIB(offset);
+    const nextDefault = targetDates.find((d) => d.id >= todayStr) || targetDates[0];
+    setWeekOffset(offset);
+    if (nextDefault) setSelectedDate(nextDefault.id);
+  };
   const jamBukaTampil = (slotMeta.jam_buka || '08:00').replace(':', '.');
   const jamTutupTampil = (slotMeta.jam_tutup || '12:30').replace(':', '.');
 
@@ -250,13 +358,12 @@ export default function CustomerBookingView({
           </div>
 
           <div className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-[#18212c]/90 border border-white/15 px-2.5 py-1 sm:px-4 sm:py-1.5 text-[10px] sm:text-xs font-semibold tracking-wider text-white shadow-md backdrop-blur-sm">
-            <span className="material-symbols-outlined text-[#7b92ad] text-sm">schedule</span>
             <span>Jam Operasional: <strong className="text-white font-bold">{jamBukaTampil} - {jamTutupTampil} WIB</strong></span>
           </div>
         </div>
 
         {error && (
-          <div className="p-3.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs font-medium">
+          <div className="p-3.5 rounded-xl bg-[#28151a]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs font-medium">
             {error}
           </div>
         )}
@@ -267,7 +374,7 @@ export default function CustomerBookingView({
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 sm:gap-8">
             {/* 1. PILIH TANGGAL KUNJUNGAN */}
             <div className="flex flex-col gap-2.5 sm:gap-3.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 sm:gap-2.5">
                   <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#18212c] border border-white/15 flex items-center justify-center text-[10px] sm:text-xs font-headline font-bold text-white shadow-sm">
                     1
@@ -276,23 +383,64 @@ export default function CustomerBookingView({
                     PILIH TANGGAL KUNJUNGAN
                   </h2>
                 </div>
-                <span className="font-label text-[10px] sm:text-xs text-slate-600 font-bold uppercase tracking-wider">
-                  {selectedDateObj.month} {selectedDateObj.year}
-                </span>
+                <div className="flex flex-col items-end gap-1.5">
+                  <span className="font-label text-[10px] sm:text-xs text-slate-600 font-bold uppercase tracking-wider">
+                    {weekLabel}
+                  </span>
+                  <div className="inline-flex rounded-lg bg-[#18212c] border border-white/15 p-0.5 shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => changeWeek(0)}
+                      className={`px-2.5 sm:px-3 py-1 rounded-md text-[9px] sm:text-[10px] font-headline font-black uppercase tracking-wider transition-colors cursor-pointer ${weekOffset === 0 ? 'bg-white text-neutral-900' : 'text-slate-300 hover:text-white'}`}
+                    >
+                      Minggu Ini
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => changeWeek(1)}
+                      className={`px-2.5 sm:px-3 py-1 rounded-md text-[9px] sm:text-[10px] font-headline font-black uppercase tracking-wider transition-colors cursor-pointer ${weekOffset === 1 ? 'bg-white text-neutral-900' : 'text-slate-300 hover:text-white'}`}
+                    >
+                      Minggu Depan
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Date Ribbon Picker */}
-              <div className="grid grid-cols-3 gap-2 sm:gap-3 sm:grid-cols-4 xl:grid-cols-7">
+              <div className="grid grid-cols-4 gap-2 sm:gap-3 sm:grid-cols-7">
                 {dates.map((d) => {
                   const isSelected = selectedDate === d.id;
+                  const status = dateStatus[d.id];
+                  const isPast = d.id < todayStr;
+                  const isClosed = !isPast && Boolean(status && !status.loading && !status.buka);
+                  const isNotOpen = !isPast && Boolean(status && !status.loading && status.buka && status.tersedia === 0 && status.total > 0 && status.belumDibuka === status.total);
+                  const isFull = !isPast && !isNotOpen && Boolean(status && !status.loading && status.buka && status.tersedia === 0);
+                  const isUnavailable = isPast || isClosed || isNotOpen || isFull;
+                  const title = isPast
+                    ? 'Tanggal sudah lewat'
+                    : isClosed
+                      ? status?.alasan || 'Studio tutup pada tanggal ini'
+                      : isNotOpen
+                        ? 'Jadwal untuk tanggal ini belum dibuka'
+                        : isFull
+                          ? 'Semua slot pada tanggal ini sudah penuh'
+                          : undefined;
                   return (
                     <button
                       key={d.id}
                       type="button"
+                      disabled={isUnavailable}
+                      title={title}
                       onClick={() => setSelectedDate(d.id)}
-                      className={`group relative flex flex-col items-center justify-center p-2 sm:p-3.5 rounded-lg sm:rounded-2xl transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1 hover:scale-[1.03] active:scale-95 ${isSelected
+                      className={`group relative flex flex-col items-center justify-center p-2 sm:p-3.5 rounded-lg sm:rounded-2xl transition-all duration-300 ease-out ${isSelected
                         ? selectedCardClass
-                        : 'metallic-glass shadow-md bg-[#1c2432]/95 border border-white/20 text-slate-300 hover:border-slate-300/40 hover:bg-[#1c2635] hover:text-white hover:shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.2)]'
+                        : isPast
+                          ? 'bg-[#141a24]/60 border border-white/10 text-slate-500 opacity-45 cursor-not-allowed'
+                          : isClosed
+                            ? 'bg-[#28151a]/80 border border-[#c97885]/35 text-[#f0c4cb] opacity-80 cursor-not-allowed'
+                            : isNotOpen || isFull
+                              ? 'bg-[#141a24]/75 border border-white/10 text-slate-400 opacity-60 cursor-not-allowed'
+                              : 'metallic-glass shadow-md bg-[#1c2432]/95 border border-white/20 text-slate-300 cursor-pointer hover:-translate-y-1 hover:scale-[1.03] hover:border-slate-300/40 hover:bg-[#1c2635] hover:text-white hover:shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.2)] active:scale-95'
                         }`}
                     >
                       {d.badge && (
@@ -300,11 +448,11 @@ export default function CustomerBookingView({
                           {d.badge}
                         </span>
                       )}
-                      <span className="font-label text-[9px] sm:text-[11px] font-bold tracking-wider text-slate-400 group-hover:text-[#9cb4cc]">{d.day}</span>
-                      <span className="font-headline text-xl sm:text-3xl font-black text-white tabular-nums my-0.5 transition-transform duration-300 ease-out group-hover:scale-105">
+                      <span className={`font-label text-[9px] sm:text-[11px] font-bold tracking-wider ${isClosed ? 'text-[#e08a98]' : isPast || isNotOpen || isFull ? 'text-slate-500' : 'text-slate-400 group-hover:text-[#9cb4cc]'}`}>{d.day}</span>
+                      <span className={`font-headline text-xl sm:text-3xl font-black tabular-nums my-0.5 transition-transform duration-300 ease-out ${isUnavailable && !isSelected ? '' : 'group-hover:scale-105'} ${isClosed ? 'text-[#f0c4cb]' : 'text-white'}`}>
                         {d.date}
                       </span>
-                      <span className="font-label text-[8px] sm:text-[10px] text-slate-400 uppercase font-bold">{d.month}</span>
+                      <span className={`font-label text-[8px] sm:text-[10px] uppercase font-bold ${isClosed ? 'text-[#e08a98]' : isPast || isNotOpen || isFull ? 'text-slate-500' : 'text-slate-400'}`}>{d.month}</span>
                     </button>
                   );
                 })}
@@ -430,7 +578,7 @@ export default function CustomerBookingView({
                   Memuat ketersediaan slot...
                 </div>
               ) : !slotMeta.buka ? (
-                <div className="p-4 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-100 text-xs">
+                <div className="p-4 rounded-xl bg-[#28151a]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs">
                   {slotMeta.alasan_tutup || 'Studio tutup pada tanggal ini.'}
                 </div>
               ) : slots.length === 0 ? (
@@ -460,7 +608,7 @@ export default function CustomerBookingView({
                       : isInHoverRange
                         ? 'bg-[#1a2434] border-2 border-[#7b92ad]/70 text-white -translate-y-1 scale-[1.03] shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.22)] cursor-pointer'
                         : !available
-                          ? 'bg-[#181515]/90 border-red-500/30 opacity-75 shadow-md cursor-not-allowed'
+                          ? 'bg-[#221519]/90 border-[#c97885]/35 opacity-75 shadow-md cursor-not-allowed'
                           : !canStartHere
                             ? 'bg-[#141a24]/75 border-white/10 opacity-60 shadow-md cursor-not-allowed'
                             : 'metallic-glass shadow-md bg-[#1c2432]/95 border border-white/20 hover:border-slate-300/40 hover:bg-[#1a2332] text-white cursor-pointer hover:-translate-y-1 hover:scale-[1.03] active:scale-95 hover:shadow-[0_12px_24px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.2)]';
@@ -508,7 +656,7 @@ export default function CustomerBookingView({
                               : isInHoverRange
                                 ? 'bg-[#9cb4cc]'
                                 : !available
-                                  ? 'bg-red-400'
+                                  ? 'bg-[#e08a98]'
                                   : !canStartHere
                                     ? 'bg-slate-500'
                                     : 'bg-emerald-400'
@@ -518,7 +666,7 @@ export default function CustomerBookingView({
                             className={`text-[8px] sm:text-[9px] font-label font-bold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full ${isInSelectedRange
                               ? selectedPillClass
                               : !available
-                                ? 'bg-red-950 text-red-300 border border-red-800/40'
+                                ? 'bg-[#28151a] text-[#f0c4cb] border border-[#c97885]/40'
                                 : !canStartHere
                                   ? 'bg-slate-800/80 text-slate-400 border border-white/10'
                                   : 'bg-[#50667f]/30 text-[#9cb4cc] border border-[#728aa6]/40'

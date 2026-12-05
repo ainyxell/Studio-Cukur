@@ -40,9 +40,13 @@ export const listAdminsQuerySchema = z.object({
 });
 
 export const updateAdminProfileSchema = z
-  .object({ full_name: nameField.optional(), no_whatsapp: phoneField.optional() })
-  .refine((d) => d.full_name !== undefined || d.no_whatsapp !== undefined, {
-    message: 'Isi minimal salah satu: full_name atau no_whatsapp',
+  .object({
+    full_name: nameField.optional(),
+    email: z.string().trim().toLowerCase().max(100, 'Email maksimal 100 karakter').email('Format email tidak valid').optional(),
+    no_whatsapp: phoneField.optional(),
+  })
+  .refine((d) => d.full_name !== undefined || d.email !== undefined || d.no_whatsapp !== undefined, {
+    message: 'Isi minimal salah satu: full_name, email, atau no_whatsapp',
   });
 
 export const setStatusSchema = z.object({ is_active: z.boolean() });
