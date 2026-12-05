@@ -14,8 +14,6 @@ const badge = {
 export default function QueueSection({ onBookingClick }) {
     const [queueList, setQueueList] = useState<any[]>([])
     const [isLive, setIsLive] = useState(false)
-    const [isQueueClosed, setIsQueueClosed] = useState<boolean | null>(null)
-    const [alasanTutup, setAlasanTutup] = useState('')
 
     useEffect(() => {
         let isMounted = true
@@ -31,22 +29,12 @@ export default function QueueSection({ onBookingClick }) {
                     layanan: q.treatment || 'Layanan Studio',
                     status: String(q.status || 'menunggu').toLowerCase(),
                 }))
-                const openNow =
-                    typeof res.data?.buka_sekarang === 'boolean'
-                        ? res.data.buka_sekarang
-                        : typeof res.data?.buka === 'boolean'
-                            ? res.data.buka
-                            : null
                 setQueueList(mapped)
                 setIsLive(true)
-                setIsQueueClosed(openNow === null ? null : !openNow)
-                setAlasanTutup(res.data?.alasan_tutup || '')
             } catch {
                 if (isMounted) {
                     setQueueList([])
                     setIsLive(false)
-                    setIsQueueClosed(null)
-                    setAlasanTutup('')
                 }
             }
         }
@@ -71,34 +59,11 @@ export default function QueueSection({ onBookingClick }) {
                             DAFTAR ANTREAN HARI INI
                         </h2>
                     </div>
-                    {isQueueClosed === true ? (
-                        <div className="inline-flex items-center gap-1.5 sm:gap-2 self-start rounded-full bg-[#28151a]/90 backdrop-blur-sm border border-[#c97885]/40 px-3 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold tracking-wider text-[#f0c4cb] shadow-[0_0_15px_rgba(158,53,70,0.35)] sm:self-auto">
-                            <span className="live-dot h-2 w-2 rounded-full bg-[#e08a98] shadow-[0_0_8px_#e08a98] animate-pulse" />
-                            <span>PENERIMAAN DITANGGUHKAN</span>
-                        </div>
-                    ) : (
-                        <div className="inline-flex items-center gap-1.5 sm:gap-2 self-start rounded-full bg-[#161e29]/90 backdrop-blur-sm border border-white/15 px-3 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold tracking-wider text-white shadow-md sm:self-auto">
-                            <span className="live-dot h-2 w-2 rounded-full bg-blue-400" />
-                            <span>{isLive ? 'DATABASE LIVE AKTIF' : 'UPDATE OTOMATIS AKTIF'}</span>
-                        </div>
-                    )}
+                    <div className="inline-flex items-center gap-1.5 sm:gap-2 self-start rounded-full bg-[#161e29]/90 backdrop-blur-sm border border-white/15 px-3 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold tracking-wider text-white shadow-md sm:self-auto">
+                        <span className="live-dot h-2 w-2 rounded-full bg-blue-400" />
+                        <span>{isLive ? 'LIVE ANTREAN AKTIF' : 'UPDATE OTOMATIS AKTIF'}</span>
+                    </div>
                 </Reveal>
-
-                {isQueueClosed === true && (
-                    <Reveal delay={50}>
-                        <div className="flex items-center gap-3 p-3 sm:p-3.5 rounded-xl bg-[#28151a]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs shadow-md backdrop-blur-sm">
-                            <span className="material-symbols-outlined text-[#e08a98] text-lg sm:text-xl shrink-0 animate-pulse">pause_circle</span>
-                            <div>
-                                <span className="font-headline font-bold uppercase tracking-wider text-[#e08a98] block sm:inline mr-1.5">
-                                    Penerimaan Antrean Ditutup Sementara:
-                                </span>
-                                <span className="text-slate-300 text-[11px] sm:text-xs">
-                                    {alasanTutup || 'Studio sedang penuh atau dalam masa istirahat operasional.'} Antrean yang sudah terdaftar tetap dilayani sesuai urutan.
-                                </span>
-                            </div>
-                        </div>
-                    </Reveal>
-                )}
 
                 <Reveal delay={100}>
                     {/* Kanvas antrean dengan ukuran proporsional */}
