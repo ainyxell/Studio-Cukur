@@ -104,6 +104,16 @@ function computeNiceMax(rawMax: number, metric: ChartMetric): number {
   return Math.ceil(rawMax / 250_000) * 250_000;
 }
 
+const VB_W = 860;
+const VB_H = 265;
+const PAD_L = 72;
+const PAD_R = 26;
+const PAD_T = 22;
+const PAD_B = 34;
+const PLOT_W = VB_W - PAD_L - PAD_R;
+const PLOT_H = VB_H - PAD_T - PAD_B;
+const BASE_Y = PAD_T + PLOT_H;
+
 export default function OmsetTrendChart({
   title,
   points,
@@ -115,16 +125,6 @@ export default function OmsetTrendChart({
 }: OmsetTrendChartProps) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
-
-  const VB_W = 860;
-  const VB_H = 265;
-  const PAD_L = 72;
-  const PAD_R = 26;
-  const PAD_T = 22;
-  const PAD_B = 34;
-  const PLOT_W = VB_W - PAD_L - PAD_R;
-  const PLOT_H = VB_H - PAD_T - PAD_B;
-  const BASE_Y = PAD_T + PLOT_H;
 
   const { coords, maxVal, linePath, areaPath, yTicks } = useMemo(() => {
     const vals = points.map((p) => (metric === 'omset' ? p.omset : p.count));

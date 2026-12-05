@@ -198,14 +198,14 @@ export default function CustomerBookingView({
     };
   }, [dates, todayStr]);
 
-  const isDateSelectable = (id: string): boolean => {
-    if (id < todayStr) return false;
-    const status = dateStatus[id];
-    return Boolean(status && !status.loading && status.buka && status.tersedia > 0);
-  };
-
   // Pilih hari ini jika bisa dibooking; kalau tidak, tanggal tersedia pertama
   useEffect(() => {
+    const isDateSelectable = (id: string): boolean => {
+      if (id < todayStr) return false;
+      const status = dateStatus[id];
+      return Boolean(status && !status.loading && status.buka && status.tersedia > 0);
+    };
+
     if (dates.length === 0) return;
     if (isDateSelectable(selectedDate)) return;
 
@@ -267,10 +267,14 @@ export default function CustomerBookingView({
   useEffect(() => {
     if (selectedBlok === null) return;
     const idx = slots.findIndex((s) => s.blok === selectedBlok);
-    if (!canStartAtIndex(idx)) {
+    const cukup =
+      idx >= 0 &&
+      idx + neededBlocks <= slots.length &&
+      slots.slice(idx, idx + neededBlocks).every((s) => s.status === 'tersedia');
+    if (!cukup) {
       setSelectedBlok(null);
     }
-  }, [selectedTreatmentId, neededBlocks, slots]);
+  }, [selectedBlok, neededBlocks, slots]);
 
   const selectedStartIndex = selectedBlok !== null ? slots.findIndex((s) => s.blok === selectedBlok) : -1;
   const selectedSlot = selectedStartIndex >= 0 ? slots[selectedStartIndex] : undefined;

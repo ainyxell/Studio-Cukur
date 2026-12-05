@@ -158,7 +158,7 @@ export default function AdminLayananProdukView() {
   };
 
   const handleToggleActive = async (item: Treatment) => {
-    const nextActive = !Boolean(item.is_active);
+    const nextActive = !item.is_active;
     setError('');
     setNotice(null);
     setTogglingId(item.id);
