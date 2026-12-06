@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../../services/api';
 
 interface AdminItem {
@@ -30,6 +30,9 @@ export default function AdminKelolaView() {
   });
   const [addSubmitting, setAddSubmitting] = useState(false);
   const [addError, setAddError] = useState('');
+  const addFullNameRef = useRef<HTMLInputElement>(null);
+  const addEmailRef = useRef<HTMLInputElement>(null);
+  const addWhatsappRef = useRef<HTMLInputElement>(null);
 
   // Modal Edit Profil
   const [showEditModal, setShowEditModal] = useState(false);
@@ -82,6 +85,10 @@ export default function AdminKelolaView() {
     const email = addForm.email.trim().toLowerCase();
     const no_whatsapp = addForm.no_whatsapp.trim();
 
+    if (!username && !full_name && !email && !no_whatsapp) {
+      setAddError('Semua field wajib diisi.');
+      return;
+    }
     if (username.length < 3) {
       setAddError('Username minimal 3 karakter.');
       return;
@@ -545,6 +552,12 @@ export default function AdminKelolaView() {
                   placeholder="contoh: ryan.barber"
                   value={addForm.username}
                   onChange={(e) => setAddForm({ ...addForm, username: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addFullNameRef.current?.focus();
+                    }
+                  }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#172230] border border-[#7b92ad]/25 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
                 />
                 <span className="text-[10px] text-slate-400">Minimal 3 karakter.</span>
@@ -555,11 +568,18 @@ export default function AdminKelolaView() {
                   Nama Lengkap <span className="text-[#e08a98]">*</span>
                 </label>
                 <input
+                  ref={addFullNameRef}
                   type="text"
                   required
                   placeholder="contoh: Ryan Pratama"
                   value={addForm.full_name}
                   onChange={(e) => setAddForm({ ...addForm, full_name: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addEmailRef.current?.focus();
+                    }
+                  }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#172230] border border-[#7b92ad]/25 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
                 />
               </div>
@@ -569,11 +589,18 @@ export default function AdminKelolaView() {
                   Alamat Email <span className="text-[#e08a98]">*</span>
                 </label>
                 <input
+                  ref={addEmailRef}
                   type="email"
                   required
                   placeholder="contoh: ryan@gmail.com"
                   value={addForm.email}
                   onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addWhatsappRef.current?.focus();
+                    }
+                  }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#172230] border border-[#7b92ad]/25 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-[#a7c9f8] transition-colors"
                 />
               </div>
@@ -583,6 +610,7 @@ export default function AdminKelolaView() {
                   Nomor WhatsApp <span className="text-[#e08a98]">*</span>
                 </label>
                 <input
+                  ref={addWhatsappRef}
                   type="text"
                   required
                   placeholder="contoh: 081234567890"
@@ -598,7 +626,7 @@ export default function AdminKelolaView() {
                   <span>Informasi Password</span>
                 </div>
                 <p>
-                  Password awal dibuat acak secara otomatis. Tautan untuk menentukan password akan dikirimkan ke email admin tersebut (berlaku 24 jam).
+                  Admin akan membuat password sendiri melalui tautan undangan yang dikirimkan ke email admin tersebut (berlaku 24 jam).
                 </p>
               </div>
 

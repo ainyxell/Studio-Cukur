@@ -124,10 +124,8 @@ export default function CancelBookingModal({
             <h3 className="font-headline font-black text-base sm:text-lg text-white uppercase tracking-wide">
               BATALKAN ANTREAN?
             </h3>
-            <p className="font-body text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
-              Apakah Anda yakin ingin membatalkan antrean{' '}
-              <strong className="text-white">{ticketCode}</strong> pada pukul{' '}
-              <strong className="text-white">{formattedTime}</strong>? Slot waktu ini akan dilepaskan untuk pelanggan lain.
+            <p className="font-body font-normal text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+              Apakah Anda yakin ingin membatalkan antrean {ticketCode} pada pukul {formattedTime}? Slot waktu ini akan dilepaskan untuk pelanggan lain.
             </p>
 
             {error && (

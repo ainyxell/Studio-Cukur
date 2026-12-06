@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { kategoriLayanan, namaKategoriSingkat } from '../../lib/kategori';
+import { kategoriLayanan, namaKategoriSingkat, urutkanTreatmentPerKategori } from '../../lib/kategori';
 import { tanggalHariIni } from '../../lib/jam';
 
 interface Treatment {
@@ -135,7 +135,8 @@ export default function CustomerBookingView({
   useEffect(() => {
     api.get('/treatments')
       .then((res) => {
-        const items: Treatment[] = Array.isArray(res.data?.data) ? res.data.data : [];
+        const rawItems: Treatment[] = Array.isArray(res.data?.data) ? res.data.data : [];
+        const items = urutkanTreatmentPerKategori(rawItems);
         setTreatments(items);
         if (items.length > 0) {
           const query = (preselectedTreatment || '').toLowerCase().trim();
@@ -411,7 +412,7 @@ export default function CustomerBookingView({
               </div>
 
               {/* Date Ribbon Picker */}
-              <div className="grid grid-cols-4 gap-2 sm:gap-3 sm:grid-cols-7">
+              <div className="animate-cardFadeIn grid grid-cols-4 gap-2 sm:gap-3 sm:grid-cols-7">
                 {dates.map((d) => {
                   const isSelected = selectedDate === d.id;
                   const status = dateStatus[d.id];
@@ -482,7 +483,7 @@ export default function CustomerBookingView({
                   Memuat layanan dari database...
                 </div>
               ) : treatments.length === 0 ? (
-                <div className="metallic-glass rounded-xl sm:rounded-2xl p-4 text-xs text-slate-300">
+                <div className="animate-cardFadeIn metallic-glass rounded-xl sm:rounded-2xl p-4 text-xs text-slate-300">
                   Belum ada layanan aktif di database.
                 </div>
               ) : (
@@ -506,7 +507,7 @@ export default function CustomerBookingView({
                             setSelectedTreatmentId(t.id);
                           }
                         }}
-                        className={`group relative flex items-center justify-between p-2.5 sm:px-4 sm:py-3 rounded-lg sm:rounded-xl cursor-pointer transition-all duration-200 ease-out border hover:scale-[1.01] active:scale-[0.99] ${isSelected
+                        className={`animate-cardFadeIn group relative flex items-center justify-between p-2.5 sm:px-4 sm:py-3 rounded-lg sm:rounded-xl cursor-pointer transition-all duration-200 ease-out border hover:scale-[1.01] active:scale-[0.99] ${isSelected
                           ? selectedCardClass
                           : 'metallic-glass shadow-md bg-[#1c2432]/95 border border-white/20 text-slate-300 hover:border-slate-300/40 hover:bg-[#1c2635] hover:text-white hover:shadow-[0_8px_20px_rgba(0,0,0,0.35),0_0_12px_rgba(155,183,212,0.18)]'
                           }`}
@@ -582,15 +583,15 @@ export default function CustomerBookingView({
                   Memuat ketersediaan slot...
                 </div>
               ) : !slotMeta.buka ? (
-                <div className="p-4 rounded-xl bg-[#28151a]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs">
+                <div className="animate-cardFadeIn p-4 rounded-xl bg-[#28151a]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs">
                   {slotMeta.alasan_tutup || 'Studio tutup pada tanggal ini.'}
                 </div>
               ) : slots.length === 0 ? (
-                <div className="metallic-glass rounded-xl sm:rounded-2xl p-4 text-xs text-slate-300">
+                <div className="animate-cardFadeIn metallic-glass rounded-xl sm:rounded-2xl p-4 text-xs text-slate-300">
                   Tidak ada slot waktu tersedia untuk tanggal ini.
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+                <div className="animate-cardFadeIn grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
                   {slots.map((s, idx) => {
                     const available = s.status === 'tersedia';
                     const canStartHere = canStartAtIndex(idx);
@@ -695,7 +696,7 @@ export default function CustomerBookingView({
 
           {/* RIGHT COLUMN: STICKY BOOKING SUMMARY PANEL */}
           <aside className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24">
-            <div className="metallic-glass relative overflow-hidden rounded-xl sm:rounded-2xl bg-[#1c2432]/95 p-3.5 sm:p-6 lg:p-7 text-white shadow-2xl border border-white/20 backdrop-blur-xl transition-all duration-300 ease-out hover:scale-[1.01] hover:-translate-y-1 hover:border-slate-300/40 hover:shadow-[0_24px_50px_rgba(0,0,0,0.45),0_0_24px_rgba(155,183,212,0.2)]">
+            <div className="animate-cardFadeIn metallic-glass relative overflow-hidden rounded-xl sm:rounded-2xl bg-[#1c2432]/95 p-3.5 sm:p-6 lg:p-7 text-white shadow-2xl border border-white/20 backdrop-blur-xl transition-all duration-300 ease-out hover:scale-[1.01] hover:-translate-y-1 hover:border-slate-300/40 hover:shadow-[0_24px_50px_rgba(0,0,0,0.45),0_0_24px_rgba(155,183,212,0.2)]">
               <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#7b92ad] to-transparent" />
 
               <div className="flex items-center justify-between pb-4 border-b border-white/15">

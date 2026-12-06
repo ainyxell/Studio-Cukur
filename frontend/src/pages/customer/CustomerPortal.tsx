@@ -49,7 +49,7 @@ export default function CustomerPortal({
   const handleTabChange = (tab) => {
     if (tab === activeTab) return;
     setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleLogout = async () => {
@@ -68,6 +68,7 @@ export default function CustomerPortal({
   const handleBookingSuccess = (bookingData: any) => {
     setSelectedTicket(bookingData || null);
     setActiveTab('tiket-saya');
+    window.scrollTo({ top: 0, behavior: 'instant' });
     setIsTicketModalOpen(true);
   };
 
@@ -185,8 +186,8 @@ export default function CustomerPortal({
       )}
 
       {/* ================= MAIN CONTENT VIEW WITH SMOOTH TRANSITION ================= */}
-      <main className="pt-16 sm:pt-20 flex-1 flex flex-col w-full max-w-full min-w-0 overflow-x-hidden relative z-10">
-        <div key={activeTab} className="w-full max-w-full min-w-0 flex-1 flex flex-col animate-fadeSlide">
+      <main className="pt-16 sm:pt-20 min-h-screen flex-1 flex flex-col w-full max-w-full min-w-0 overflow-x-hidden relative z-10">
+        <div key={activeTab} className="w-full max-w-full min-w-0 flex-1 flex flex-col">
           {activeTab === 'antrean' && (
             <CustomerAntreanView
               refreshKey={queueRefreshKey}
@@ -272,7 +273,7 @@ export default function CustomerPortal({
       </nav>
 
       {/* ================= FOOTER ================= */}
-      <footer className="w-full bg-[#161e29]/95 backdrop-blur-md mt-16 pb-28 md:pb-8 border-t border-white/10 text-slate-300">
+      <footer className="relative z-10 w-full bg-[#161e29]/95 backdrop-blur-md mt-16 pb-28 md:pb-8 border-t border-white/10 text-slate-300">
         <div className="max-w-7xl mx-auto px-6 py-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
             <div className="flex flex-col space-y-1.5">

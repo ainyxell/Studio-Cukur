@@ -416,8 +416,8 @@ export default function AdminJadwalLiburView() {
       {notice && (
         <div
           className={`p-3.5 rounded-xl border text-xs space-y-2 ${notice.variant === 'danger'
-              ? 'bg-[#28151a]/95 border-[#c97885]/40 text-[#f0c4cb]'
-              : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+            ? 'bg-[#28151a]/95 border-[#c97885]/40 text-[#f0c4cb]'
+            : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
             }`}
         >
           <div className="flex items-center justify-between gap-3">
@@ -474,8 +474,8 @@ export default function AdminJadwalLiburView() {
               <div className="flex items-center gap-2 shrink-0">
                 <span
                   className={`px-2 py-0.5 rounded text-[9px] font-headline font-black uppercase tracking-wider border ${isClosedManuallyToday
-                      ? 'bg-[#9e3546]/20 text-[#f0c4cb] border-[#c97885]/40'
-                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35'
+                    ? 'bg-[#9e3546]/20 text-[#f0c4cb] border-[#c97885]/40'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35'
                     }`}
                 >
                   {isClosedManuallyToday ? 'DITUTUP' : 'BUKA'}
@@ -668,7 +668,7 @@ export default function AdminJadwalLiburView() {
               className="w-full h-10 px-3 rounded-xl bg-[#101620] border border-white/15 text-white placeholder:text-slate-500 focus:outline-none focus:border-[#9cb4cc]"
             />
             <span className="block mt-1.5 text-[10px] text-slate-400">
-              {keterangan.length}/150 karakter — tampil di tabel riwayat.
+              {keterangan.length}/150 karakter
             </span>
           </div>
 

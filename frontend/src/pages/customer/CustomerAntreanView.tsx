@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { getNext7DaysWIB } from '../../lib/jam';
+import { getNext7DaysWIB, getEmptyQueueCopy } from '../../lib/jam';
 import { studio } from '../../data/studio';
 import LiveQueueFilterBar, { filterQueueRows } from '../../components/LiveQueueFilterBar';
 
@@ -21,8 +21,17 @@ export default function CustomerAntreanView({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('semua');
   const [queueData, setQueueData] = useState<any[]>([]);
-  const [meta, setMeta] = useState<{ buka: boolean; alasan_tutup: string | null; jam_buka?: string; jam_tutup?: string; tanggal?: string; hari?: string }>({
+  const [meta, setMeta] = useState<{
+    buka: boolean;
+    buka_tanggal: boolean | null;
+    alasan_tutup: string | null;
+    jam_buka?: string;
+    jam_tutup?: string;
+    tanggal?: string;
+    hari?: string;
+  }>({
     buka: true,
+    buka_tanggal: null,
     alasan_tutup: null,
   });
   const [loading, setLoading] = useState(true);
@@ -31,11 +40,29 @@ export default function CustomerAntreanView({
   const jamBukaTampil = (meta.jam_buka || studio.jamBuka).replace(':', '.');
   const jamTutupTampil = (meta.jam_tutup || studio.jamTutup).replace(':', '.');
 
+  const handleSelectDate = useCallback(
+    (nextDate: string) => {
+      const minId = days[0]?.id;
+      const maxId = days[days.length - 1]?.id;
+      if (!nextDate || (minId && nextDate < minId)) {
+        if (minId) setSelectedDate(minId);
+        return;
+      }
+      if (maxId && nextDate > maxId) {
+        setSelectedDate(maxId);
+        return;
+      }
+      setSelectedDate(nextDate);
+    },
+    [days]
+  );
+
   const fetchLive = useCallback(async () => {
     try {
       const res = await api.get('/queues/live', { params: { tanggal: selectedDate } });
       setMeta({
         buka: Boolean(res.data?.buka_sekarang ?? res.data?.buka),
+        buka_tanggal: typeof res.data?.buka === 'boolean' ? res.data.buka : null,
         alasan_tutup: res.data?.alasan_tutup || null,
         jam_buka: res.data?.jam_buka,
         jam_tutup: res.data?.jam_tutup,
@@ -67,6 +94,15 @@ export default function CustomerAntreanView({
     [queueData, searchQuery, statusFilter]
   );
 
+  const emptyCopy = getEmptyQueueCopy({
+    buka: meta.buka_tanggal,
+    alasanTutup: meta.alasan_tutup,
+    isToday,
+    selectedDate,
+    tanggalLabel: meta.hari ? `${meta.hari}, ${meta.tanggal || selectedDate}` : meta.tanggal || selectedDate,
+    audience: 'customer',
+  });
+
   const getBadgeStyle = (status: string) => {
     const s = String(status || '').toLowerCase();
     if (s === 'dilayani') return 'bg-white text-neutral-900 font-black';
@@ -90,18 +126,18 @@ export default function CustomerAntreanView({
               REAL-TIME QUEUE
             </h1>
             <p className="font-body text-[11px] sm:text-sm font-medium text-slate-700 max-w-2xl leading-relaxed">
-              Pantau antrean berjalan dan giliran anda secara real-time dari database.
+              Pantau antrean berjalan dan giliran pangkas rambut anda secara real-time.
             </p>
           </div>
           <div className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-[#18212c]/90 border border-white/15 px-3 py-1.5 text-[10px] sm:text-xs font-semibold tracking-wider text-white shadow-md">
             <span className="h-2 w-2 rounded-full bg-[#7b92ad] animate-pulse" />
-            <span>DATABASE LIVE AKTIF</span>
+            <span>DATA LIVE AKTIF</span>
           </div>
         </div>
 
         {/* Operational Suspension Notice Banner if closed */}
         {!meta.buka && (
-          <div className="flex items-center p-3.5 rounded-xl bg-[#362736]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs shadow-lg">
+          <div className="animate-cardFadeIn flex items-center p-3.5 rounded-xl bg-[#362736]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs shadow-lg">
             <div>
               <span className="font-headline font-black uppercase tracking-wider text-[#f0c4cb] mr-2">
                 Pemberitahuan:
@@ -114,7 +150,7 @@ export default function CustomerAntreanView({
         )}
 
         {/* Top Hero Banner */}
-        <div className="metallic-glass rounded-2xl p-5 sm:p-7 bg-[#1c2432]/95 border border-white/20 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="animate-cardFadeIn metallic-glass rounded-2xl p-5 sm:p-7 bg-[#1c2432]/95 border border-white/20 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#50667f]/30 text-[#9cb4cc] border border-[#728aa6]/40">
               <span>Jam Operasional: {jamBukaTampil} - {jamTutupTampil} WIB</span>
@@ -123,7 +159,7 @@ export default function CustomerAntreanView({
               Hai, {userName}
             </h2>
             <p className="text-xs sm:text-sm text-slate-300">
-              Selamat datang di studio cukur Boyolali. Pantau antrean Anda atau reservasi jadwal cukur baru.
+              Selamat datang di Studio Cukur Boyolali. Pantau antrean Anda atau reservasi jadwal cukur baru.
             </p>
           </div>
 
@@ -152,7 +188,7 @@ export default function CustomerAntreanView({
 
         {/* My Ticket Action Bar if active */}
         {myTicket && (
-          <div className="metallic-glass rounded-2xl p-4 sm:p-5 bg-[#1c2432]/95 border border-blue-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="animate-cardFadeIn metallic-glass rounded-2xl p-4 sm:p-5 bg-[#1c2432]/95 border border-blue-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300">TIKET AKTIF ANDA</span>
               <p className="text-sm font-bold text-white">
@@ -196,7 +232,7 @@ export default function CustomerAntreanView({
         )}
 
         {/* Queue Table (terhubung langsung dengan filter & pencarian hari) */}
-        <div className="metallic-glass rounded-2xl overflow-hidden bg-[#1c2432]/95 border border-white/15 shadow-2xl">
+        <div className="animate-cardFadeIn metallic-glass rounded-2xl overflow-hidden bg-[#1c2432]/95 border border-white/15 shadow-2xl">
           <LiveQueueFilterBar
             title={`Daftar Antrean ${isToday ? 'Hari Ini' : `(${meta.hari ? `${meta.hari}, ${meta.tanggal}` : selectedDate})`}`}
             countLabel={
@@ -206,7 +242,7 @@ export default function CustomerAntreanView({
             }
             days={days}
             selectedDate={selectedDate}
-            onSelectDate={setSelectedDate}
+            onSelectDate={handleSelectDate}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             statusFilter={statusFilter}
@@ -217,12 +253,14 @@ export default function CustomerAntreanView({
             <div className="p-8 text-center text-slate-400 text-sm">Memuat antrean...</div>
           ) : queueData.length === 0 ? (
             <div className="p-10 text-center text-slate-400 space-y-2">
-              <span className="material-symbols-outlined text-4xl text-slate-500">event_seat</span>
+              <span className="material-symbols-outlined text-4xl text-slate-500">
+                {emptyCopy.isOpenDate ? 'event_seat' : 'event_busy'}
+              </span>
               <p className="text-sm font-bold text-white uppercase">
-                Belum Ada Antrean {isToday ? 'Hari Ini' : ''}
+                {emptyCopy.title}
               </p>
-              <p className="text-xs text-slate-400">
-                Data antrean di database masih kosong untuk {isToday ? 'hari ini' : `tanggal ${meta.tanggal || selectedDate}`}.
+              <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+                {emptyCopy.description}
               </p>
             </div>
           ) : filteredQueues.length === 0 ? (

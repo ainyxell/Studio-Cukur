@@ -31,8 +31,8 @@ export default function ResetPasswordPage({ onNavigate }) {
     const isInvitation = tipe === 'undangan';
 
     // Indikator kekuatan sandi
-    const getStrength = (pwd) => {
-        if (!pwd) return { label: 'Belum diisi', color: 'text-slate-400' };
+    const getStrength = (pwd: string) => {
+        if (!pwd) return null;
         if (pwd.length < 8) return { label: 'Kurang Kuat (<8)', color: 'text-[#e08a98]' };
         const hasLetters = /[a-zA-Z]/.test(pwd);
         const hasNumbers = /[0-9]/.test(pwd);
@@ -179,9 +179,11 @@ export default function ResetPasswordPage({ onNavigate }) {
                         <div className="flex flex-col gap-1">
                             <div className="flex justify-between items-center text-[11px] uppercase tracking-wider text-slate-300 font-bold">
                                 <span>Password Baru</span>
-                                <span className={`text-[10px] uppercase font-bold tracking-widest ${strength.color}`}>
-                                    {strength.label}
-                                </span>
+                                {strength && (
+                                    <span className={`text-[10px] uppercase font-bold tracking-widest ${strength.color}`}>
+                                        {strength.label}
+                                    </span>
+                                )}
                             </div>
                             <div className="relative flex items-center">
                                 <span className="material-symbols-outlined absolute left-3 text-slate-400 text-[17px]">lock</span>
@@ -251,7 +253,6 @@ export default function ResetPasswordPage({ onNavigate }) {
                             disabled={loading || success || !token}
                             className="mt-1 w-full h-11 bg-white hover:bg-slate-100 text-neutral-900 font-bold text-xs uppercase tracking-wider rounded-lg shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                         >
-                            <span className="material-symbols-outlined text-[17px]">check_circle</span>
                             <span>{loading ? 'Menyimpan...' : isInvitation ? 'AKTIFKAN AKUN' : 'SIMPAN PASSWORD BARU'}</span>
                         </button>
                     </form>

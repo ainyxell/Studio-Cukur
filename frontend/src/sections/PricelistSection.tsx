@@ -45,21 +45,18 @@ export default function PricelistSection() {
     return (
         <Section id="pricelist">
             <div className="space-y-4 sm:space-y-6">
-                <Reveal className="flex flex-col justify-between gap-3 sm:gap-4 md:flex-row md:items-end">
+                <Reveal>
                     <div>
-                        <span className="block text-[11px] sm:text-xs font-bold uppercase tracking-widest text-slate-600">
+                        <span className="block text-[11px] sm:text-xs lg:text-sm font-bold uppercase tracking-widest text-slate-600">
                             SERVICES &amp; MENU
                         </span>
-                        <h2 className="mt-1 text-2xl sm:text-4xl font-black uppercase tracking-tight text-neutral-900">
+                        <h2 className="mt-1 text-2xl sm:text-4xl lg:text-[42px] font-black uppercase tracking-tight text-neutral-900">
                             PRICELIST
                         </h2>
-                        <p className="mt-1 text-xs font-medium text-slate-700 sm:text-sm">
+                        <p className="mt-1 text-xs font-medium text-slate-700 sm:text-sm lg:text-[15px]">
                             Pembayaran cash/QRIS langsung di studio
                         </p>
                     </div>
-                    <span className="metallic-glass inline-flex items-center self-start rounded-full px-3.5 sm:px-4 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold tracking-wider text-slate-300 md:self-auto">
-                        Private Room Hairdo Experience
-                    </span>
                 </Reveal>
 
                 {loading ? (
@@ -108,17 +105,6 @@ export default function PricelistSection() {
                         })}
                     </div>
                 )}
-
-                {/* Baris Tombol Lihat Antrean (RATA KIRI) tanpa badge */}
-                <Reveal delay={150} className="pt-2">
-                    <a
-                        href="#antrean"
-                        className="inline-flex items-center gap-2.5 rounded-full px-6 py-2.5 bg-[#18212c]/95 hover:bg-[#202b3a] border border-white/20 hover:border-blue-400/50 text-xs font-bold uppercase tracking-widest text-slate-200 hover:text-white shadow-md hover:shadow-[0_4px_20px_rgba(73,156,245,0.25)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
-                    >
-                        <span>Lihat Antrean</span>
-                        <span className="animate-bounce motion-reduce:animate-none">↓</span>
-                    </a>
-                </Reveal>
             </div>
         </Section>
     )

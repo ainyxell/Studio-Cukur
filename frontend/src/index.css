@@ -32,13 +32,7 @@ html {
   scroll-behavior: smooth;
   overflow-x: clip;
   max-width: 100%;
-}
-
-/* Hanya aktifkan scroll snap di mode Homescreen khusus Desktop */
-@media (min-width: 768px) {
-  html.homescreen-mode {
-    scroll-snap-type: y mandatory;
-  }
+  scrollbar-gutter: stable;
 }
 
 /* Scrollbar Standar Normal untuk Customer & Global */
@@ -92,6 +86,20 @@ input:-webkit-autofill:active {
 
 .animate-fadeSlide {
   animation: fadeSlide 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes cardFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-cardFadeIn {
+  animation: cardFadeIn 0.5s ease-out both;
 }
 
 .homescreen-metallic-flow {
@@ -149,12 +157,22 @@ input:-webkit-autofill:active {
 }
 
 .customer-metallic-flow {
-  background-color: #8a919d;
+  position: relative;
+  background-color: transparent;
   scroll-snap-type: none !important;
   scroll-behavior: auto;
   overflow-x: hidden;
   max-width: 100%;
   width: 100%;
+}
+
+.customer-metallic-flow::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #8a919d;
   background-image:
     /* Interactive cursor spotlight yang dinamis mengikuti gerakan kursor pengguna */
     radial-gradient(650px circle at var(--cursor-x, 50vw) var(--cursor-y, 35vh), rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.12) 35%, transparent 70%),
@@ -182,25 +200,16 @@ input:-webkit-autofill:active {
     /* Tekstur brushed aluminium conical */
     url('/metallic-bg.jpg');
   background-repeat: no-repeat;
-  background-attachment: fixed;
   background-size: cover;
+  background-position: center;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  will-change: transform;
 }
 
-/* Mobile: use hardware-accelerated fixed pseudo-element layer to prevent mobile background-attachment: fixed viewport bugs */
+/* Mobile: sesuaikan ukuran spotlight dinamis pada layar kecil */
 @media (max-width: 768px) {
-  .customer-metallic-flow {
-    position: relative;
-    background-image: none !important;
-    background-color: transparent !important;
-  }
-
   .customer-metallic-flow::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-color: #8a919d;
     background-image:
       /* Interactive dynamic spotlight following finger/touch or ambient light on mobile */
       radial-gradient(340px circle at var(--cursor-x, 50vw) var(--cursor-y, 35vh), rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.18) 40%, transparent 75%),
@@ -227,12 +236,6 @@ input:-webkit-autofill:active {
       ),
       /* Tekstur brushed aluminium conical */
       url('/metallic-bg.jpg');
-    background-repeat: no-repeat;
-    background-size: cover;
-    background-position: center;
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-    will-change: transform;
   }
 }
 
@@ -309,7 +312,9 @@ body {
     scroll-behavior: auto;
   }
 
-  .live-dot {
+  .live-dot,
+  .animate-cardFadeIn,
+  .animate-fadeSlide {
     animation: none;
   }
 }

@@ -59,3 +59,68 @@ export function getNext7DaysWIB(sekarang: Date = new Date()): QueueDateOption[] 
     return list;
 }
 
+export interface EmptyQueueCopy {
+    isOpenDate: boolean;
+    title: string;
+    description: string;
+}
+
+export function getEmptyQueueCopy({
+    buka,
+    alasanTutup,
+    isToday = true,
+    selectedDate,
+    tanggalLabel,
+    audience = 'customer',
+}: {
+    buka?: boolean | null;
+    alasanTutup?: string | null;
+    isToday?: boolean;
+    selectedDate?: string;
+    tanggalLabel?: string;
+    audience?: 'customer' | 'admin';
+}): EmptyQueueCopy {
+    const trimmedReason = (alasanTutup || '').trim();
+    const isOutOfHoursOnly = trimmedReason.toLowerCase().includes('di luar jam operasional');
+
+    let isOpenDate: boolean;
+    if (typeof buka === 'boolean') {
+        isOpenDate = buka || isOutOfHoursOnly;
+    } else if (selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+        const parsed = new Date(`${selectedDate}T00:00:00Z`);
+        isOpenDate = studio.hariBukaIndex.includes(parsed.getUTCDay());
+    } else {
+        const now = new Date();
+        const wib = new Date(now.getTime() + (now.getTimezoneOffset() + 420) * 60000);
+        isOpenDate = studio.hariBukaIndex.includes(wib.getDay());
+    }
+
+    if (!isOpenDate) {
+        const isNonOperational =
+            !trimmedReason || trimmedReason.toLowerCase().includes('bukan hari operasional');
+        const dateText = tanggalLabel || 'tanggal ini';
+
+        return {
+            isOpenDate: false,
+            title: isToday ? 'Studio Tutup' : 'Studio Tutup',
+            description: isNonOperational
+                ? `${isToday ? 'Hari ini studio tutup' : `Studio tutup pada ${dateText}`} (bukan hari operasional), tidak ada antrean. Studio buka ${studio.hariBuka} pukul ${studio.jamBuka} - ${studio.jamTutup} WIB.`
+                : `${isToday ? 'Hari ini studio tutup' : `Studio tutup pada ${dateText}`} (${trimmedReason}), tidak ada antrean.`,
+        };
+    }
+
+    const dateText = tanggalLabel || 'tanggal ini';
+    return {
+        isOpenDate: true,
+        title: isToday ? 'Belum Ada Antrean Hari Ini' : 'Belum Ada Antrean',
+        description:
+            audience === 'admin'
+                ? isToday
+                    ? 'Belum ada customer yang mengantre hari ini.'
+                    : `Belum ada customer yang mengantre untuk ${dateText}.`
+                : isToday
+                    ? 'Belum ada customer yang mengantre hari ini. Silakan booking antrean atau langsung datang ke studio.'
+                    : `Belum ada customer yang mengantre untuk ${dateText}.`,
+    };
+}
+

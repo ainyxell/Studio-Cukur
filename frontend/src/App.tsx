@@ -91,6 +91,8 @@ function AppContent({
     };
 
     let angle = 0;
+    let lastWrittenX = -9999;
+    let lastWrittenY = -9999;
     const updateMotion = () => {
       const now = Date.now();
       const isMobile = window.innerWidth < 768;
@@ -106,8 +108,12 @@ function AppContent({
       currentX += (targetX - currentX) * 0.2;
       currentY += (targetY - currentY) * 0.2;
 
-      document.documentElement.style.setProperty('--cursor-x', `${currentX.toFixed(1)}px`);
-      document.documentElement.style.setProperty('--cursor-y', `${currentY.toFixed(1)}px`);
+      if (Math.abs(currentX - lastWrittenX) >= 0.2 || Math.abs(currentY - lastWrittenY) >= 0.2) {
+        lastWrittenX = currentX;
+        lastWrittenY = currentY;
+        document.documentElement.style.setProperty('--cursor-x', `${currentX.toFixed(1)}px`);
+        document.documentElement.style.setProperty('--cursor-y', `${currentY.toFixed(1)}px`);
+      }
 
       animFrameId = requestAnimationFrame(updateMotion);
     };
@@ -131,89 +137,9 @@ function AppContent({
   }, []);
 
   useEffect(() => {
-    if (currentPage === 'home') {
-      document.documentElement.classList.add('homescreen-mode');
-    } else {
-      document.documentElement.classList.remove('homescreen-mode');
+    if (currentPage !== 'home') {
       window.scrollTo(0, 0);
     }
-    return () => {
-      document.documentElement.classList.remove('homescreen-mode');
-    };
-  }, [currentPage]);
-
-  // Desktop Landing Page: section-by-section wheel scroll snapping
-  useEffect(() => {
-    if (currentPage !== 'home') return;
-
-    let isThrottled = false;
-    const sections = ['beranda', 'pricelist', 'antrean', 'info'];
-
-    const handleWheel = (e: WheelEvent) => {
-      if (window.innerWidth < 768) return;
-
-      const target = e.target as HTMLElement | null;
-      if (target && target.closest('.overflow-y-auto, .custom-scrollbar')) {
-        const scrollable = target.closest('.overflow-y-auto, .custom-scrollbar') as HTMLElement | null;
-        if (scrollable) {
-          const atTop = scrollable.scrollTop <= 2 && e.deltaY < 0;
-          const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 2 && e.deltaY > 0;
-          if (!atTop && !atBottom) {
-            return;
-          }
-        }
-      }
-
-      if (Math.abs(e.deltaY) < 20) return;
-
-      if (isThrottled) {
-        e.preventDefault();
-        return;
-      }
-
-      let currentIndex = 0;
-      let minDistance = Infinity;
-
-      sections.forEach((id, index) => {
-        const el = document.getElementById(id);
-        if (el) {
-          const rect = el.getBoundingClientRect();
-          const distance = Math.abs(rect.top);
-          if (distance < minDistance) {
-            minDistance = distance;
-            currentIndex = index;
-          }
-        }
-      });
-
-      let nextIndex = currentIndex;
-      if (e.deltaY > 0) {
-        if (currentIndex < sections.length - 1) {
-          nextIndex = currentIndex + 1;
-        }
-      } else {
-        if (currentIndex > 0) {
-          nextIndex = currentIndex - 1;
-        }
-      }
-
-      if (nextIndex !== currentIndex) {
-        e.preventDefault();
-        const targetEl = document.getElementById(sections[nextIndex]);
-        if (targetEl) {
-          isThrottled = true;
-          targetEl.scrollIntoView({ behavior: 'smooth' });
-          setTimeout(() => {
-            isThrottled = false;
-          }, 700);
-        }
-      }
-    };
-
-    window.addEventListener('wheel', handleWheel, { passive: false });
-    return () => {
-      window.removeEventListener('wheel', handleWheel);
-    };
   }, [currentPage]);
 
   // Navigasi Satu Pintu: berdasarkan sesi /auth/me

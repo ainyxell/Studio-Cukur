@@ -135,7 +135,10 @@ export default function CustomerRiwayatView({
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-7 pb-28 sm:pb-16 min-w-0">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-5 pb-3 sm:pb-4 border-b border-black/10">
-          <div className="space-y-1">
+          <div className="space-y-1 sm:space-y-1.5">
+            <span className="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-700 font-headline">
+              BOOKING TERDAHULU
+            </span>
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
               MY HISTORY
             </h1>
@@ -151,7 +154,7 @@ export default function CustomerRiwayatView({
 
         {/* 2 Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-          <div className="metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-xl flex flex-col justify-between gap-4">
+          <div className="animate-cardFadeIn metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-xl flex flex-col justify-between gap-4">
             <div className="space-y-2">
               <span className="block text-[10px] sm:text-[11px] font-headline font-bold uppercase tracking-wider text-slate-400">
                 TOTAL KUNJUNGAN TREATMENT
@@ -173,7 +176,7 @@ export default function CustomerRiwayatView({
             </div>
           </div>
 
-          <div className="metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-xl flex flex-col justify-between gap-4">
+          <div className="animate-cardFadeIn metallic-glass rounded-2xl p-5 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-xl flex flex-col justify-between gap-4">
             <div className="space-y-2">
               <span className="block text-[10px] sm:text-[11px] font-headline font-bold uppercase tracking-wider text-slate-400">
                 TOTAL PEMBAYARAN
@@ -181,6 +184,9 @@ export default function CustomerRiwayatView({
               <div className="font-headline font-black text-3xl sm:text-4xl text-white tabular-nums">
                 {formatRupiah(summary.total_pembayaran)}
               </div>
+            </div>
+            <div className="pt-3 border-t border-white/10 text-xs text-slate-400">
+              *Pembayaran dilakukan langsung di studio
             </div>
           </div>
         </div>
@@ -196,7 +202,7 @@ export default function CustomerRiwayatView({
             Memuat riwayat transaksi dari database...
           </div>
         ) : items.length === 0 ? (
-          <div className="metallic-glass rounded-2xl p-10 text-center bg-[#1c2432]/95 border border-white/20 space-y-2">
+          <div className="animate-cardFadeIn metallic-glass rounded-2xl p-10 text-center bg-[#1c2432]/95 border border-white/20 space-y-2">
             <span className="material-symbols-outlined text-4xl text-slate-400">receipt_long</span>
             <h3 className="font-headline font-bold text-base text-white uppercase">
               Belum Ada Riwayat Layanan
@@ -214,7 +220,7 @@ export default function CustomerRiwayatView({
               return (
                 <div
                   key={item.id}
-                  className="metallic-glass rounded-2xl p-4 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-xl space-y-4 hover:border-white/30 transition-all"
+                  className="animate-cardFadeIn metallic-glass rounded-2xl p-4 sm:p-6 bg-[#1c2432]/95 border border-white/15 shadow-xl space-y-4 hover:border-white/30 transition-all"
                 >
                   {/* Top Meta Row */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">

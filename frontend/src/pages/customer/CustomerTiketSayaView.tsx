@@ -88,7 +88,7 @@ export default function CustomerTiketSayaView({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-5 pb-3 sm:pb-4 border-b border-black/10">
           <div className="space-y-1 sm:space-y-1.5">
             <span className="block text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-700 font-headline">
-              E-TIKET &amp; RESERVASI
+              RESERVASI SAAT INI
             </span>
             <h1 className="text-xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
               MY TICKET
@@ -112,7 +112,7 @@ export default function CustomerTiketSayaView({
             Memuat tiket aktif dari database...
           </div>
         ) : !ticket ? (
-          <div className="metallic-glass rounded-2xl p-10 text-center bg-[#1c2432]/95 border border-white/20 space-y-4">
+          <div className="animate-cardFadeIn metallic-glass rounded-2xl p-10 text-center bg-[#1c2432]/95 border border-white/20 space-y-4">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-300">
               <span className="material-symbols-outlined text-3xl">confirmation_number</span>
             </div>
@@ -136,7 +136,7 @@ export default function CustomerTiketSayaView({
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-            <div className="lg:col-span-7 metallic-glass rounded-2xl overflow-hidden shadow-2xl bg-[#1c2432]/95 border border-white/20">
+            <div className="animate-cardFadeIn lg:col-span-7 metallic-glass rounded-2xl overflow-hidden shadow-2xl bg-[#1c2432]/95 border border-white/20">
               <div className="h-1 w-full bg-gradient-to-r from-[#7b92ad] via-white to-[#7b92ad]" />
               <div className="p-5 sm:p-7 space-y-5">
                 <div className="flex items-center justify-between gap-3">
@@ -189,7 +189,7 @@ export default function CustomerTiketSayaView({
                   </div>
                   <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                      Total Bayar (Di Kasir Studio)
+                      Total Bayar (Di Kasir)
                     </span>
                     <span className="font-headline font-black text-sm sm:text-base text-[#cbd9e6] tabular-nums shrink-0">
                       {ticketPrice !== null ? `Rp ${Number(ticketPrice).toLocaleString('id-ID')}` : '-'}
@@ -218,7 +218,7 @@ export default function CustomerTiketSayaView({
             </div>
 
             {/* Card 2: PANDUAN & KEBIJAKAN STUDIO (Matching Screenshot) */}
-            <div className="lg:col-span-5 metallic-glass group relative rounded-xl sm:rounded-2xl p-3.5 sm:p-6 space-y-2.5 sm:space-y-4 shadow-xl backdrop-blur-md bg-[#1c2432]/95 border border-white/20 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-slate-300/40 hover:bg-[#1c2635] hover:shadow-[0_24px_50px_rgba(0,0,0,0.4),0_0_24px_rgba(155,183,212,0.2)] overflow-hidden">
+            <div className="animate-cardFadeIn lg:col-span-5 metallic-glass group relative rounded-xl sm:rounded-2xl p-3.5 sm:p-6 space-y-2.5 sm:space-y-4 shadow-xl backdrop-blur-md bg-[#1c2432]/95 border border-white/20 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-slate-300/40 hover:bg-[#1c2635] hover:shadow-[0_24px_50px_rgba(0,0,0,0.4),0_0_24px_rgba(155,183,212,0.2)] overflow-hidden">
               <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#7b92ad]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
               <div className="flex items-center gap-2 pb-2 border-b border-white/10">
                 <span className="material-symbols-outlined text-[#9cb4cc] text-[18px] transition-transform duration-300 group-hover:scale-110">
@@ -233,7 +233,7 @@ export default function CustomerTiketSayaView({
                 <li className="flex items-start gap-2">
                   <span className="text-[#9cb4cc] font-bold select-none">•</span>
                   <span>
-                    <strong className="text-white">Ketepatan Waktu:</strong> Harap tiba 5–10 menit sebelum jam reservasi Anda.
+                    <strong className="text-white">Ketepatan Waktu:</strong> Harap tiba 10 menit sebelum jam reservasi Anda.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">

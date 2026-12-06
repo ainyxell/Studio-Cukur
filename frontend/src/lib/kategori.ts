@@ -32,6 +32,15 @@ export function kategoriLayanan(nama: string): KategoriLayanan {
   return 'OTHER SERVICES';
 }
 
+export function urutanKategoriIndex(nama: string): number {
+  const idx = URUTAN_KATEGORI.indexOf(kategoriLayanan(nama));
+  return idx === -1 ? URUTAN_KATEGORI.length : idx;
+}
+
+export function urutkanTreatmentPerKategori<T extends { nama_treatment: string }>(items: T[]): T[] {
+  return [...items].sort((a, b) => urutanKategoriIndex(a.nama_treatment) - urutanKategoriIndex(b.nama_treatment));
+}
+
 // Label pendek untuk badge di daftar layanan halaman booking
 export function namaKategoriSingkat(kategori: KategoriLayanan): string {
   switch (kategori) {

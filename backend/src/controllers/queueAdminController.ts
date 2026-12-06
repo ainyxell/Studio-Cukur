@@ -310,3 +310,49 @@ export const getQueueRecap = async (req: Request, res: Response): Promise<void> 
     res.status(500).json({ message: 'Terjadi kesalahan server' });
   }
 };
+
+// GET /queues/export?dari=YYYY-MM-DD&sampai=YYYY-MM-DD  (Admin, SuperAdmin)
+export const exportQueues = async (req: Request, res: Response): Promise<void> => {
+  const dari = typeof req.query.dari === 'string' ? req.query.dari : '';
+  const sampai = typeof req.query.sampai === 'string' ? req.query.sampai : '';
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dari) || !/^\d{4}-\d{2}-\d{2}$/.test(sampai)) {
+    res.status(400).json({ message: 'Parameter dari dan sampai harus berformat YYYY-MM-DD' });
+    return;
+  }
+  if (dari > sampai) {
+    res.status(400).json({ message: 'Tanggal awal tidak boleh melebihi tanggal akhir' });
+    return;
+  }
+
+  try {
+    const r = await pool.query(
+      `SELECT b.booking_id AS id,
+              b.queue_number,
+              b.tanggal::text AS tanggal,
+              COALESCE(u.full_name, b.nama_walkin, 'Pelanggan') AS nama,
+              COALESCE(u.no_whatsapp, b.whatsapp_walkin) AS no_whatsapp,
+              t.nama_treatment AS treatment,
+              t.durasi::int AS durasi,
+              b.jumlah_blok::int AS jumlah_blok,
+              to_char(fn_block_start(b.blok_awal), 'HH24:MI') AS jam_mulai,
+              to_char(fn_block_end(b.blok_awal + b.jumlah_blok - 1), 'HH24:MI') AS jam_selesai,
+              b.harga::int AS harga,
+              b.status,
+              b.sumber,
+              b.skip_count::int AS skip_count,
+              b.started_at,
+              b.finished_at
+       FROM bookings b
+       JOIN treatments t ON t.treatment_id = b.treatment_id
+       LEFT JOIN users u ON u.user_id = b.customer_id
+       WHERE b.tanggal BETWEEN $1::date AND $2::date
+       ORDER BY b.tanggal ASC, b.blok_awal ASC, b.queue_order ASC`,
+      [dari, sampai]
+    );
+    res.json({ data: withNomor(r.rows) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Terjadi kesalahan server' });
+  }
+};

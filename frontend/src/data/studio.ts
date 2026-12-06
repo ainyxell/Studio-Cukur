@@ -29,5 +29,5 @@ export const studio: StudioConfig = {
     whatsappDisplay: '+62 815-4834-0065',
     alamat: 'Griya Pasific Indah E16, Randusari, Teras, Boyolali, Jawa Tengah',
     mapsUrl: 'https://maps.app.goo.gl/W8CFToP85ADJSMQA8',
-    foto: '', // taruh foto di public/foto-studio.jpg lalu isi '/foto-studio.jpg'
+    foto: '/foto-studio.jpg',
 };

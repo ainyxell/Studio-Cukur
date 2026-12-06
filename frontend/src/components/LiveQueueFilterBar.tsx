@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import type { QueueDateOption } from '../lib/jam';
 
 export function filterQueueRows<
@@ -35,6 +36,7 @@ interface LiveQueueFilterBarProps {
   onSearchChange: (q: string) => void;
   statusFilter: string;
   onStatusFilterChange: (status: string) => void;
+  allowAnyDate?: boolean;
 }
 
 export default function LiveQueueFilterBar({
@@ -47,11 +49,36 @@ export default function LiveQueueFilterBar({
   onSearchChange,
   statusFilter,
   onStatusFilterChange,
+  allowAnyDate = false,
 }: LiveQueueFilterBarProps) {
-  const minDate = days[0]?.id || '';
-  const maxDate = days[days.length - 1]?.id || '';
+  const minDate = allowAnyDate ? '' : days[0]?.id || '';
+  const maxDate = allowAnyDate ? '' : days[days.length - 1]?.id || '';
   const todayId = days[0]?.id || '';
   const tomorrowId = days[1]?.id || '';
+  const [dateInput, setDateInput] = useState(selectedDate);
+
+  useEffect(() => {
+    setDateInput(selectedDate);
+  }, [selectedDate]);
+
+  const commitDateInput = (raw: string) => {
+    if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      setDateInput(selectedDate);
+      return;
+    }
+    if (minDate && raw < minDate) {
+      setDateInput(minDate);
+      onSelectDate(minDate);
+      return;
+    }
+    if (maxDate && raw > maxDate) {
+      setDateInput(maxDate);
+      onSelectDate(maxDate);
+      return;
+    }
+    setDateInput(raw);
+    onSelectDate(raw);
+  };
 
   return (
     <div className="border-b border-white/10">
@@ -94,11 +121,26 @@ export default function LiveQueueFilterBar({
           <input
             type="date"
             aria-label="Pilih tanggal live antrean"
-            value={selectedDate}
-            min={minDate}
-            max={maxDate}
+            value={dateInput}
+            min={minDate || undefined}
+            max={maxDate || undefined}
             onChange={(e) => {
-              if (e.target.value) onSelectDate(e.target.value);
+              const val = e.target.value;
+              setDateInput(val);
+              if (
+                val &&
+                /^\d{4}-\d{2}-\d{2}$/.test(val) &&
+                (!minDate || val >= minDate) &&
+                (!maxDate || val <= maxDate)
+              ) {
+                onSelectDate(val);
+              }
+            }}
+            onBlur={(e) => commitDateInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                commitDateInput((e.currentTarget as HTMLInputElement).value);
+              }
             }}
             className="h-8 px-2.5 rounded-lg bg-[#141b25] border border-white/15 text-[11px] font-semibold text-white [color-scheme:dark] cursor-pointer focus:outline-none focus:border-[#9cb4cc]"
           />

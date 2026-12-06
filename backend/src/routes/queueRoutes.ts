@@ -9,6 +9,7 @@ import {
   listClosedDates,
   listUnfinished,
   getQueueRecap,
+  exportQueues,
 } from '../controllers/queueAdminController';
 
 const router = Router();
@@ -252,6 +253,7 @@ router.post('/operational', auth, requireRole('Admin'), setOperational);
  */
 router.get('/unfinished', auth, requireRole('Admin', 'SuperAdmin'), listUnfinished);
 router.get('/recap', auth, requireRole('Admin', 'SuperAdmin'), getQueueRecap);
+router.get('/export', auth, requireRole('Admin', 'SuperAdmin'), exportQueues);
 
 /**
  * @openapi

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
-import { getNext7DaysWIB } from '../../lib/jam';
+import { getNext7DaysWIB, getEmptyQueueCopy } from '../../lib/jam';
+import { downloadCsv } from '../../lib/csv';
 import { useAuth } from '../../context/AuthContext';
 import LiveQueueFilterBar, { filterQueueRows } from '../../components/LiveQueueFilterBar';
 
@@ -30,7 +31,23 @@ export default function AdminLiveAntreanView() {
   const [detailQueue, setDetailQueue] = useState<any | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const isToday = selectedDate === days[0].id;
+  const isToday = selectedDate === todayStr;
+  const isPastDate = selectedDate < todayStr;
+  const isFutureDate = selectedDate > todayStr;
+
+  const handleSelectDate = useCallback((nextDate: string) => {
+    if (!nextDate || !/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) return;
+    setSelectedDate(nextDate);
+  }, []);
+
+  // Modal Download Antrean per Rentang Tanggal
+  const [showDownloadModal, setShowDownloadModal] = useState(false);
+  const [downloadRange, setDownloadRange] = useState({
+    dari: days[0].id,
+    sampai: days[0].id,
+  });
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
 
   // Modal Walk-in Manual
   const [showManualModal, setShowManualModal] = useState(false);
@@ -206,6 +223,89 @@ export default function AdminLiveAntreanView() {
     }
   };
 
+  const handleDownloadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDownloadError('');
+
+    const { dari, sampai } = downloadRange;
+    if (!dari || !sampai) {
+      setDownloadError('Pilih tanggal awal dan tanggal akhir terlebih dahulu.');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dari) || !/^\d{4}-\d{2}-\d{2}$/.test(sampai)) {
+      setDownloadError('Format tanggal tidak valid.');
+      return;
+    }
+    if (dari > sampai) {
+      setDownloadError('Tanggal awal tidak boleh melebihi tanggal akhir.');
+      return;
+    }
+
+    setDownloading(true);
+    try {
+      const res = await api.get('/queues/export', { params: { dari, sampai } });
+      const rowsData = Array.isArray(res.data?.data) ? res.data.data : [];
+      if (rowsData.length === 0) {
+        setDownloading(false);
+        setDownloadError('Tidak ada data antrean pada rentang tanggal tersebut.');
+        return;
+      }
+
+      const csvRows: Array<Array<string | number>> = rowsData.map((q: any, idx: number) => [
+        idx + 1,
+        q.tanggal || '-',
+        q.nomor || '-',
+        q.nama || '-',
+        q.no_whatsapp || '-',
+        q.treatment || '-',
+        Number(q.durasi || 0),
+        Number(q.jumlah_blok || 1),
+        q.jam_mulai || '-',
+        q.jam_selesai || '-',
+        Number(q.harga || 0),
+        q.status || '-',
+        q.sumber || '-',
+        Number(q.skip_count || 0),
+        q.started_at || '-',
+        q.finished_at || '-',
+      ]);
+
+      const filename =
+        dari === sampai
+          ? `daftar-antrean-${dari}.csv`
+          : `daftar-antrean-${dari}-sd-${sampai}.csv`;
+
+      downloadCsv(
+        filename,
+        [
+          'No',
+          'Tanggal',
+          'Nomor Antrean',
+          'Nama Pelanggan',
+          'No. WhatsApp',
+          'Layanan Treatment',
+          'Durasi (Menit)',
+          'Jumlah Blok',
+          'Jam Mulai (WIB)',
+          'Jam Selesai (WIB)',
+          'Harga (Rp)',
+          'Status',
+          'Sumber',
+          'Jumlah Skip',
+          'Mulai Dilayani',
+          'Selesai Dilayani',
+        ],
+        csvRows
+      );
+
+      setDownloading(false);
+      setShowDownloadModal(false);
+    } catch (err: any) {
+      setDownloading(false);
+      setDownloadError(err.response?.data?.message || 'Gagal mengunduh daftar antrean.');
+    }
+  };
+
   const activeServing = queues.find((q) => String(q.status).toLowerCase() === 'dilayani');
   const waitingCount = queues.filter((q) => ['menunggu', 'dipanggil'].includes(String(q.status).toLowerCase())).length;
   const completedQueues = queues.filter((q) => String(q.status).toLowerCase() === 'selesai');
@@ -280,11 +380,23 @@ export default function AdminLiveAntreanView() {
             LIVE ANTREAN
           </h1>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setDownloadError('');
+              setDownloadRange({ dari: selectedDate, sampai: selectedDate });
+              setShowDownloadModal(true);
+            }}
+            className="h-10 px-4 rounded-xl bg-[#1c2432] border border-white/15 text-white text-xs font-bold uppercase tracking-wider cursor-pointer hover:bg-[#253042] hover:border-slate-300/40 hover:shadow-[0_10px_24px_rgba(0,0,0,0.35),0_0_14px_rgba(155,183,212,0.18)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center gap-1.5"
+          >
+            <span className="material-symbols-outlined text-[16px]">download</span>
+            <span>Download Antrean</span>
+          </button>
           <button
             type="button"
             onClick={fetchAll}
-            className="px-3.5 py-2.5 rounded-xl bg-[#1c2432] border border-white/15 text-white text-xs font-bold uppercase tracking-wider cursor-pointer hover:bg-[#253042] hover:border-slate-300/40 hover:shadow-[0_10px_24px_rgba(0,0,0,0.35),0_0_14px_rgba(155,183,212,0.18)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95"
+            className="h-10 px-4 rounded-xl bg-[#1c2432] border border-white/15 text-white text-xs font-bold uppercase tracking-wider cursor-pointer hover:bg-[#253042] hover:border-slate-300/40 hover:shadow-[0_10px_24px_rgba(0,0,0,0.35),0_0_14px_rgba(155,183,212,0.18)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center"
           >
             Refresh
           </button>
@@ -296,7 +408,7 @@ export default function AdminLiveAntreanView() {
                 setManualForm((f) => ({ ...f, tanggal: selectedDate }));
                 setShowManualModal(true);
               }}
-              className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 hover:shadow-[0_10px_25px_rgba(0,0,0,0.35)] hover:scale-[1.02] active:scale-95 transition-all duration-200 flex items-center gap-1.5"
+              className="h-10 px-4 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 hover:shadow-[0_10px_25px_rgba(0,0,0,0.35)] hover:scale-[1.02] active:scale-95 transition-all duration-200 inline-flex items-center justify-center gap-1.5"
             >
               <span className="material-symbols-outlined text-[16px]">add</span>
               <span>Walk-In</span>
@@ -307,7 +419,6 @@ export default function AdminLiveAntreanView() {
 
       {meta.buka === false && (
         <div className="p-3.5 rounded-xl bg-[#28151a]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs flex items-center gap-2.5 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#d9939e]/60 hover:shadow-[0_12px_28px_rgba(0,0,0,0.35)]">
-          <span className="material-symbols-outlined text-[#e08a98] text-[18px] shrink-0">event_busy</span>
           <span>
             Studio tutup pada tanggal ini: <strong className="text-white">{meta.alasan_tutup || 'Bukan hari operasional'}</strong>
           </span>
@@ -318,7 +429,15 @@ export default function AdminLiveAntreanView() {
         <div className="p-3.5 rounded-xl bg-[#18212c]/95 border border-[#7b92ad]/40 text-slate-200 text-xs flex items-center gap-2.5 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#9cb4cc]/60 hover:shadow-[0_12px_28px_rgba(0,0,0,0.35),0_0_16px_rgba(155,183,212,0.15)]">
           <span className="material-symbols-outlined text-[#9cb4cc] text-[18px] shrink-0">info</span>
           <span>
-            Mode jadwal mendatang ({meta.hari ? `${meta.hari}, ${meta.tanggal}` : selectedDate}). Aksi <strong className="text-white">Panggil</strong>, <strong className="text-white">Skip</strong>, dan <strong className="text-white">Layani</strong> hanya aktif pada hari H.
+            {isPastDate ? (
+              <>
+                Mode arsip tanggal lalu ({meta.hari ? `${meta.hari}, ${meta.tanggal}` : selectedDate}). Anda sedang melihat data antrean lampau.
+              </>
+            ) : isFutureDate ? (
+              <>
+                Mode jadwal mendatang ({meta.hari ? `${meta.hari}, ${meta.tanggal}` : selectedDate}). Aksi <strong className="text-white">Panggil</strong>, <strong className="text-white">Skip</strong>, dan <strong className="text-white">Layani</strong> hanya aktif pada hari H.
+              </>
+            ) : null}
           </span>
         </div>
       )}
@@ -361,7 +480,7 @@ export default function AdminLiveAntreanView() {
                 {durationKpi.avgMinutes}
               </span>
               <span className="text-[11px] sm:text-xs font-headline font-bold uppercase tracking-wider text-slate-400">
-                MENIT / KEPALA
+                MENIT / ORANG
               </span>
             </div>
           </div>
@@ -387,11 +506,11 @@ export default function AdminLiveAntreanView() {
               <div className="font-headline font-black text-2xl sm:text-3xl text-white tracking-tight pt-1 truncate">
                 {activeServing ? activeServing.nama : 'Belum Ada Antrean Aktif'}
               </div>
-              <p className="text-xs sm:text-sm text-slate-400">
-                {activeServing
-                  ? activeServing.treatment
-                  : 'Klik tombol Layani pada antrean menunggu di bawah untuk memulai sesi.'}
-              </p>
+              {activeServing && (
+                <p className="text-xs sm:text-sm text-slate-400">
+                  {activeServing.treatment}
+                </p>
+              )}
             </div>
 
             <div className="rounded-xl bg-[#18212c] border border-white/10 px-4 py-2.5 text-center shrink-0 min-w-[96px] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.03] hover:border-[#9cb4cc]/45 hover:bg-[#1e2938] hover:shadow-[0_10px_22px_rgba(0,0,0,0.35),0_0_14px_rgba(155,183,212,0.18)] active:scale-95">
@@ -444,25 +563,39 @@ export default function AdminLiveAntreanView() {
           countLabel={`${waitingCount} Menunggu di Studio`}
           days={days}
           selectedDate={selectedDate}
-          onSelectDate={setSelectedDate}
+          onSelectDate={handleSelectDate}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           statusFilter={statusFilter}
           onStatusFilterChange={setStatusFilter}
+          allowAnyDate
         />
 
         {loading ? (
           <div className="p-8 text-center text-slate-400 text-sm">Memuat antrean dari database...</div>
-        ) : queues.length === 0 ? (
-          <div className="p-10 text-center text-slate-400 space-y-1">
-            <p className="text-sm font-bold text-white uppercase">
-              Belum Ada Antrean {isToday ? 'Hari Ini' : ''}
-            </p>
-            <p className="text-xs">
-              Database antrean untuk {isToday ? 'hari ini' : `tanggal ${meta.tanggal || selectedDate}`} masih kosong.
-            </p>
-          </div>
-        ) : filteredQueues.length === 0 ? (
+        ) : queues.length === 0 ? (() => {
+          const emptyCopy = getEmptyQueueCopy({
+            buka: typeof meta.buka === 'boolean' ? meta.buka : null,
+            alasanTutup: meta.alasan_tutup,
+            isToday,
+            selectedDate,
+            tanggalLabel: meta.hari ? `${meta.hari}, ${meta.tanggal || selectedDate}` : meta.tanggal || selectedDate,
+            audience: 'admin',
+          });
+          return (
+            <div className="p-10 text-center text-slate-400 space-y-2">
+              <span className="material-symbols-outlined text-4xl text-slate-500">
+                {emptyCopy.isOpenDate ? 'event_seat' : 'event_busy'}
+              </span>
+              <p className="text-sm font-bold text-white uppercase">
+                {emptyCopy.title}
+              </p>
+              <p className="text-xs max-w-md mx-auto leading-relaxed">
+                {emptyCopy.description}
+              </p>
+            </div>
+          );
+        })() : filteredQueues.length === 0 ? (
           <div className="p-10 text-center text-slate-400 space-y-3">
             <p className="text-sm font-bold text-white uppercase">Tidak Ada Hasil Pencarian</p>
             <p className="text-xs">Tidak ada antrean yang cocok dengan filter atau kata kunci Anda.</p>
@@ -797,6 +930,121 @@ export default function AdminLiveAntreanView() {
                 TUTUP RINCIAN
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Download Daftar Antrean per Rentang Tanggal */}
+      {showDownloadModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          onClick={() => {
+            if (!downloading) setShowDownloadModal(false);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#1c2432] border border-white/20 p-6 text-white space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-headline font-black text-base uppercase tracking-wide">
+                  Download Daftar Antrean
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Pilih rentang tanggal untuk mengunduh daftar beserta detail tiap antrean.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={() => setShowDownloadModal(false)}
+                className="text-slate-400 hover:text-white cursor-pointer disabled:opacity-50"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            {downloadError && (
+              <div className="p-3 rounded-lg bg-[#28151a]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs">
+                {downloadError}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDownloadError('');
+                  setDownloadRange({ dari: selectedDate, sampai: selectedDate });
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-[10px] font-headline font-bold uppercase tracking-wider text-slate-200 cursor-pointer"
+              >
+                Tanggal Dipilih
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDownloadError('');
+                  setDownloadRange({ dari: addDaysYyyyMmDd(todayStr, -6), sampai: todayStr });
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-[10px] font-headline font-bold uppercase tracking-wider text-slate-200 cursor-pointer"
+              >
+                7 Hari Terakhir
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDownloadError('');
+                  setDownloadRange({ dari: addDaysYyyyMmDd(todayStr, -29), sampai: todayStr });
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-[10px] font-headline font-bold uppercase tracking-wider text-slate-200 cursor-pointer"
+              >
+                30 Hari Terakhir
+              </button>
+            </div>
+
+            <form noValidate onSubmit={handleDownloadSubmit} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold uppercase text-slate-300 mb-1">
+                    Dari Tanggal
+                  </label>
+                  <input
+                    type="date"
+                    value={downloadRange.dari}
+                    onChange={(e) => {
+                      setDownloadError('');
+                      setDownloadRange((prev) => ({ ...prev, dari: e.target.value }));
+                    }}
+                    className="w-full h-10 px-3 rounded-lg bg-[#0f141c] border border-white/15 text-white [color-scheme:dark] focus:outline-none focus:border-[#9cb4cc]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold uppercase text-slate-300 mb-1">
+                    Sampai Tanggal
+                  </label>
+                  <input
+                    type="date"
+                    value={downloadRange.sampai}
+                    onChange={(e) => {
+                      setDownloadError('');
+                      setDownloadRange((prev) => ({ ...prev, sampai: e.target.value }));
+                    }}
+                    className="w-full h-10 px-3 rounded-lg bg-[#0f141c] border border-white/15 text-white [color-scheme:dark] focus:outline-none focus:border-[#9cb4cc]"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={downloading}
+                className="w-full h-11 rounded-xl bg-white hover:bg-slate-100 text-neutral-900 font-headline font-black uppercase tracking-wider cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                <span className="material-symbols-outlined text-[18px]">download</span>
+                <span>{downloading ? 'MENGUNDUH...' : 'DOWNLOAD CSV'}</span>
+              </button>
+            </form>
           </div>
         </div>
       )}

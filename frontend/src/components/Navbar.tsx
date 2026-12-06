@@ -12,7 +12,9 @@ export default function Navbar({ onLoginClick, onLogout }) {
     const displayName = activeUser?.fullName || activeUser?.full_name || (activeUser?.email ? activeUser.email.split('@')[0] : '');
     const shortName = displayName ? displayName.split(' ')[0] : 'Masuk / Daftar';
     const role = String(activeUser?.role || '').toLowerCase();
-    const isAdmin = role === 'admin' || role === 'superadmin';
+    const isSuperAdmin = role === 'superadmin';
+    const isAdmin = role === 'admin' || isSuperAdmin;
+    const roleLabel = isSuperAdmin ? '(SuperAdmin)' : isAdmin ? '(Admin)' : '';
 
     const [activeSection, setActiveSection] = useState(() => window.location.hash || '');
 
@@ -24,34 +26,45 @@ export default function Navbar({ onLoginClick, onLogout }) {
 
         // Pantau posisi scroll section aktif di homescreen
         const sectionIds = ['beranda', 'pricelist', 'antrean', 'info'];
-        const elements = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
 
-        const observer = new IntersectionObserver(
-            (entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        const hash = `#${entry.target.id}`;
-                        setActiveSection(hash);
-                    }
-                });
-            },
-            {
-                root: null,
-                threshold: 0.35,
+        const updateActiveSection = () => {
+            const scrollY = window.scrollY;
+            const viewportHeight = window.innerHeight;
+            const docHeight = document.documentElement.scrollHeight;
+            const navOffset = window.innerWidth >= 640 ? 80 : 64;
+
+            if (scrollY + viewportHeight >= docHeight - 16) {
+                setActiveSection('#info');
+                return;
             }
-        );
 
-        elements.forEach((el) => observer.observe(el));
+            const referenceLine = navOffset + 120;
+            let activeId = sectionIds[0];
+            for (const id of sectionIds) {
+                const el = document.getElementById(id);
+                if (!el) continue;
+                const rect = el.getBoundingClientRect();
+                if (rect.top <= referenceLine) {
+                    activeId = id;
+                }
+            }
+            setActiveSection(`#${activeId}`);
+        };
+
+        updateActiveSection();
+        window.addEventListener('scroll', updateActiveSection, { passive: true });
+        window.addEventListener('resize', updateActiveSection, { passive: true });
 
         return () => {
             window.removeEventListener('hashchange', handleHashChange);
-            observer.disconnect();
+            window.removeEventListener('scroll', updateActiveSection);
+            window.removeEventListener('resize', updateActiveSection);
         };
     }, []);
 
     return (
         <header className="fixed top-0 left-0 right-0 z-50 w-full border-b border-white/10 bg-[#18212c]/90 backdrop-blur-md shadow-md">
-            <div className="mx-auto flex h-16 sm:h-20 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto flex h-16 sm:h-20 max-w-6xl lg:max-w-[1260px] items-center justify-between px-4 sm:px-6 lg:px-8">
                 {/* Logo Brand */}
                 <a
                     href="#beranda"
@@ -78,11 +91,10 @@ export default function Navbar({ onLoginClick, onLogout }) {
                                 key={l.href}
                                 href={l.href}
                                 onClick={() => setActiveSection(l.href)}
-                                className={`relative flex h-full items-center px-1 transition-colors duration-200 cursor-pointer ${
-                                    isActive
-                                        ? 'text-white font-extrabold'
-                                        : 'text-slate-300 hover:text-white'
-                                }`}
+                                className={`relative flex h-full items-center px-1 transition-colors duration-200 cursor-pointer ${isActive
+                                    ? 'text-white font-extrabold'
+                                    : 'text-slate-300 hover:text-white'
+                                    }`}
                             >
                                 <span className="py-1 transition-transform duration-150 active:scale-95">
                                     {l.label}
@@ -107,7 +119,7 @@ export default function Navbar({ onLoginClick, onLogout }) {
                             {activeUser ? (isAdmin ? 'shield_person' : 'account_circle') : 'login'}
                         </span>
                         <span>
-                            {activeUser ? `${shortName} ${isAdmin ? '(Admin)' : ''}` : 'Masuk / Daftar'}
+                            {activeUser ? `${shortName}${roleLabel ? ` ${roleLabel}` : ''}` : 'Masuk / Daftar'}
                         </span>
                     </button>
 
