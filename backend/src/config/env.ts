@@ -22,7 +22,9 @@ const get = (k: string): string => (process.env[k] ?? '').trim();
 export function validateEnv(): void {
   const problems: string[] = [];
 
-  for (const k of ALWAYS) if (!get(k)) problems.push(`${k} belum diisi`);
+  if (!get('DATABASE_URL')) {
+    for (const k of ALWAYS) if (!get(k)) problems.push(`${k} belum diisi (atau isi DATABASE_URL)`);
+  }
   if (get('JWT_SECRET').length < 32) problems.push('JWT_SECRET kosong atau kurang dari 32 karakter');
 
   if (isProd) {
