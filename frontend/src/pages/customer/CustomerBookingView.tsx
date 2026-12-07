@@ -355,7 +355,7 @@ export default function CustomerBookingView({
               RESERVASI JADWAL
             </span>
             <h1 className="text-xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
-              BOOKING TREATMENT
+              BOOKING LAYANAN
             </h1>
             <p className="font-body text-[11px] sm:text-sm font-medium text-slate-700 max-w-2xl leading-relaxed">
               Pilih tanggal, menu potongan rambut, dan jam giliran Anda. Bebas antre, langsung dilayani di studio.
@@ -385,7 +385,7 @@ export default function CustomerBookingView({
                     1
                   </span>
                   <h2 className="font-headline text-xs sm:text-base font-black text-neutral-900 tracking-wide uppercase">
-                    PILIH TANGGAL KUNJUNGAN
+                    PILIH TANGGAL BOOKING
                   </h2>
                 </div>
                 <div className="flex flex-col items-end gap-1.5">
@@ -472,7 +472,7 @@ export default function CustomerBookingView({
                     2
                   </span>
                   <h2 className="font-headline text-xs sm:text-base font-black text-neutral-900 tracking-wide uppercase">
-                    PILIH TREATMENT
+                    PILIH LAYANAN
                   </h2>
                 </div>
                 <span className="font-label text-[10px] sm:text-xs text-slate-600 font-bold uppercase tracking-wider">HARGA</span>

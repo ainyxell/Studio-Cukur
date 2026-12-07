@@ -123,7 +123,7 @@ export default function CustomerAntreanView({
               LIVE MONITOR
             </span>
             <h1 className="text-xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
-              REAL-TIME QUEUE
+              ANTREAN REAL-TIME
             </h1>
             <p className="font-body text-[11px] sm:text-sm font-medium text-slate-700 max-w-2xl leading-relaxed">
               Pantau antrean berjalan dan giliran pangkas rambut anda secara real-time.
@@ -131,7 +131,7 @@ export default function CustomerAntreanView({
           </div>
           <div className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-[#18212c]/90 border border-white/15 px-3 py-1.5 text-[10px] sm:text-xs font-semibold tracking-wider text-white shadow-md">
             <span className="h-2 w-2 rounded-full bg-[#7b92ad] animate-pulse" />
-            <span>DATA LIVE AKTIF</span>
+            <span>LIVE ANTREAN AKTIF</span>
           </div>
         </div>
 

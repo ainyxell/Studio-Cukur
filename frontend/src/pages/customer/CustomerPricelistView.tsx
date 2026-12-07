@@ -53,7 +53,7 @@ export default function CustomerPricelistView({ onNavigateToBooking }: CustomerP
               SERVICES &amp; MENU
             </span>
             <h1 className="text-xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
-              TREATMENT PRICELIST
+              LAYANAN
             </h1>
             <p className="font-body text-[11px] sm:text-sm font-medium text-slate-700 max-w-2xl leading-relaxed">
               Rincian layanan yang tersedia di Studio Cukur.
