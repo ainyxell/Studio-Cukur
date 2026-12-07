@@ -252,7 +252,51 @@ router.post('/operational', auth, requireRole('Admin'), setOperational);
  *         description: Daftar antrean tertinggal
  */
 router.get('/unfinished', auth, requireRole('Admin', 'SuperAdmin'), listUnfinished);
+
+/**
+ * @openapi
+ * /api/v1/queues/recap:
+ *   get:
+ *     summary: Rekap antrean selesai & omset (Admin, SuperAdmin)
+ *     tags: [Queues]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: tanggal
+ *         schema: { type: string, format: date, example: "2026-12-07" }
+ *       - in: query
+ *         name: days
+ *         schema: { type: integer, enum: [1, 7, 30], default: 1 }
+ *     responses:
+ *       200:
+ *         description: Daftar antrean selesai
+ */
 router.get('/recap', auth, requireRole('Admin', 'SuperAdmin'), getQueueRecap);
+
+/**
+ * @openapi
+ * /api/v1/queues/export:
+ *   get:
+ *     summary: Export daftar antrean berdasarkan rentang tanggal (Admin)
+ *     tags: [Queues]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: dari
+ *         required: true
+ *         schema: { type: string, format: date, example: "2026-12-01" }
+ *       - in: query
+ *         name: sampai
+ *         required: true
+ *         schema: { type: string, format: date, example: "2026-12-07" }
+ *     responses:
+ *       200:
+ *         description: Data antrean siap export CSV
+ *       400:
+ *         description: Format atau rentang tanggal tidak valid
+ */
 router.get('/export', auth, requireRole('Admin'), exportQueues);
 
 /**
