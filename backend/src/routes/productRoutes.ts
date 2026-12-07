@@ -8,6 +8,7 @@ import {
   deleteProduct,
   createProductOrder,
   listProductOrders,
+  exportProductOrders,
   updateProductOrderStatus,
 } from '../controllers/productController';
 
@@ -35,6 +36,20 @@ router.get('/', publicLimiter, listProducts);
 
 /**
  * @openapi
+ * /api/v1/products/orders/export:
+ *   get:
+ *     summary: Export daftar pesanan produk untuk CSV (Admin, SuperAdmin)
+ *     tags: [Products]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Daftar pesanan produk siap export CSV
+ */
+router.get('/orders/export', auth, requireRole('Admin', 'SuperAdmin'), exportProductOrders);
+
+/**
+ * @openapi
  * /api/v1/products/orders:
  *   get:
  *     summary: Rekap pesanan produk (Admin, SuperAdmin)
@@ -46,6 +61,20 @@ router.get('/', publicLimiter, listProducts);
  *         description: Rekap pesanan produk
  */
 router.get('/orders', auth, requireRole('Admin', 'SuperAdmin'), listProductOrders);
+
+/**
+ * @openapi
+ * /api/v1/products/orders/export:
+ *   get:
+ *     summary: Export daftar pesanan produk untuk CSV (Admin, SuperAdmin)
+ *     tags: [Products]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Daftar pesanan produk siap export CSV
+ */
+router.get('/orders/export', auth, requireRole('Admin', 'SuperAdmin'), exportProductOrders);
 
 /**
  * @openapi

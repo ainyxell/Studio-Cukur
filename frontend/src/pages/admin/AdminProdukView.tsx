@@ -10,6 +10,7 @@ import {
 } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { downloadCsv } from '../../lib/csv';
 import { resolveProductImage } from '../../lib/produkImage';
 
 type ProductCategory = 'styling' | 'care' | 'tools';
@@ -246,6 +247,50 @@ export default function AdminProdukView() {
       setLoadingOrders(false);
     }
   }, [orderPage, orderStatusFilter, orderCategoryFilter, orderSearch, orderStartDate, orderEndDate]);
+
+  const handleDownloadOrdersCsv = async () => {
+    try {
+      const params: Record<string, string> = {
+        status: orderStatusFilter,
+        kategori: orderCategoryFilter,
+      };
+      if (orderSearch.trim()) params.search = orderSearch.trim();
+      if (orderStartDate) params.startDate = orderStartDate;
+      if (orderEndDate) params.endDate = orderEndDate;
+      const res = await api.get<{ data: ProductOrderDto[] }>('/products/orders/export', { params });
+      const exportRows = res.data?.data || orders;
+
+      const activeTotal = exportRows
+        .filter((o) => o.status !== 'dibatalkan')
+        .reduce((sum, o) => sum + Number(o.total_harga || 0), 0);
+
+      const csvRows: Array<Array<string | number>> = exportRows.map((o, idx) => [
+        idx + 1,
+        o.order_code,
+        new Date(o.created_at).toLocaleString('id-ID'),
+        o.customer_name,
+        o.customer_phone || '-',
+        o.nama_barang,
+        CATEGORY_LABELS[o.kategori] || o.kategori,
+        Number(o.qty || 0),
+        Number(o.harga_satuan || 0),
+        Number(o.total_harga || 0),
+        o.status,
+      ]);
+      csvRows.push(['TOTAL', '', '', `${exportRows.length} pesanan`, '', '', '', '', '', activeTotal, '']);
+
+      const dateTag = orderStartDate && orderEndDate
+        ? `${orderStartDate}-sd-${orderEndDate}`
+        : new Date().toISOString().slice(0, 10);
+      downloadCsv(
+        `pesanan-produk-${dateTag}.csv`,
+        ['No', 'Kode Order', 'Waktu', 'Customer', 'No. WhatsApp', 'Produk', 'Kategori', 'Qty', 'Harga Satuan (Rp)', 'Total Harga (Rp)', 'Status'],
+        csvRows
+      );
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Gagal mengunduh CSV pesanan produk.', 'error');
+    }
+  };
 
   useEffect(() => {
     fetchProducts();
@@ -678,14 +723,25 @@ export default function AdminProdukView() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={fetchOrders}
-            className="px-3.5 py-2 rounded-xl bg-[#131922] border border-white/15 text-slate-300 hover:text-white hover:border-[#a7c9f8]/40 text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 self-start sm:self-auto cursor-pointer transition-all"
-          >
-            <span className="material-symbols-outlined text-[16px]">refresh</span>
-            <span>Refresh</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={handleDownloadOrdersCsv}
+              disabled={loadingOrders || orders.length === 0}
+              className="px-3.5 py-2 rounded-xl bg-[#131922] border border-white/15 text-slate-200 hover:text-white hover:border-[#a7c9f8]/40 text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <span className="material-symbols-outlined text-[16px]">download</span>
+              <span>Download CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={fetchOrders}
+              className="px-3.5 py-2 rounded-xl bg-[#131922] border border-white/15 text-slate-300 hover:text-white hover:border-[#a7c9f8]/40 text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all"
+            >
+              <span className="material-symbols-outlined text-[16px]">refresh</span>
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
         {/* Summary Cards */}

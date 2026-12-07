@@ -341,15 +341,13 @@ export const createProductOrder = async (req: Request, res: Response): Promise<v
   }
 };
 
-// GET /products/orders  (Admin, SuperAdmin)
-export const listProductOrders = async (req: Request, res: Response): Promise<void> => {
-  const q = listOrdersQuerySchema.safeParse(req.query);
-  if (!q.success) {
-    res.status(400).json({ message: q.error.issues[0].message });
-    return;
-  }
-  const { page, limit, status, kategori, search, startDate, endDate } = q.data;
-
+function buildOrderWhere(q: {
+  status: string;
+  kategori: string;
+  search?: string;
+  startDate?: string;
+  endDate?: string;
+}) {
   const conditions: string[] = [];
   const params: unknown[] = [];
   const add = (val: unknown) => {
@@ -357,16 +355,54 @@ export const listProductOrders = async (req: Request, res: Response): Promise<vo
     return `$${params.length}`;
   };
 
-  if (status !== 'all') conditions.push(`status = ${add(status)}`);
-  if (kategori !== 'all') conditions.push(`kategori = ${add(kategori)}`);
-  if (search) {
-    const p = add(`%${search}%`);
+  if (q.status !== 'all') conditions.push(`status = ${add(q.status)}`);
+  if (q.kategori !== 'all') conditions.push(`kategori = ${add(q.kategori)}`);
+  if (q.search) {
+    const p = add(`%${q.search}%`);
     conditions.push(`(order_code ILIKE ${p} OR customer_name ILIKE ${p} OR customer_phone ILIKE ${p} OR nama_barang ILIKE ${p})`);
   }
-  if (startDate) conditions.push(`(created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${add(startDate)}::date`);
-  if (endDate) conditions.push(`(created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${add(endDate)}::date`);
+  if (q.startDate) conditions.push(`(created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${add(q.startDate)}::date`);
+  if (q.endDate) conditions.push(`(created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${add(q.endDate)}::date`);
 
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  return {
+    where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+    params,
+  };
+}
+
+// GET /products/orders/export  (Admin, SuperAdmin)
+export const exportProductOrders = async (req: Request, res: Response): Promise<void> => {
+  const q = listOrdersQuerySchema.safeParse(req.query);
+  if (!q.success) {
+    res.status(400).json({ message: q.error.issues[0].message });
+    return;
+  }
+  const { where, params } = buildOrderWhere(q.data);
+  try {
+    const r = await pool.query(
+      `SELECT order_id AS id, order_code, customer_name, customer_phone, nama_barang, kategori,
+              qty::int AS qty, harga_satuan::int AS harga_satuan, total_harga::int AS total_harga,
+              status, created_at
+       FROM product_orders ${where}
+       ORDER BY created_at DESC`,
+      params
+    );
+    res.json({ data: r.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Terjadi kesalahan server' });
+  }
+};
+
+// GET /products/orders  (Admin, SuperAdmin)
+export const listProductOrders = async (req: Request, res: Response): Promise<void> => {
+  const q = listOrdersQuerySchema.safeParse(req.query);
+  if (!q.success) {
+    res.status(400).json({ message: q.error.issues[0].message });
+    return;
+  }
+  const { page, limit } = q.data;
+  const { where, params } = buildOrderWhere(q.data);
 
   try {
     const summarySql = `
@@ -376,17 +412,19 @@ export const listProductOrders = async (req: Request, res: Response): Promise<vo
              COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count
       FROM product_orders ${where}`;
 
+    const limitParam = `$${params.length + 1}`;
+    const offsetParam = `$${params.length + 2}`;
     const listSql = `
       SELECT order_id AS id, order_code, customer_name, customer_phone, nama_barang, kategori,
              qty::int AS qty, harga_satuan::int AS harga_satuan, total_harga::int AS total_harga,
              status, created_at
       FROM product_orders ${where}
       ORDER BY created_at DESC
-      LIMIT ${add(limit)} OFFSET ${add((page - 1) * limit)}`;
+      LIMIT ${limitParam} OFFSET ${offsetParam}`;
 
     const [sumRes, listRes] = await Promise.all([
-      pool.query(summarySql, params.slice(0, params.length - 2)),
-      pool.query(listSql, params),
+      pool.query(summarySql, params),
+      pool.query(listSql, [...params, limit, (page - 1) * limit]),
     ]);
 
     const s = sumRes.rows[0];
