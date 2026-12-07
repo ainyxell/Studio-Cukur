@@ -26,18 +26,22 @@ const CATEGORY_LABEL_MAP: Record<ProductCategory, string> = {
 export default function ProductSection({ onOrderClick }: { onOrderClick?: () => void }) {
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const trackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
+    setError('');
     api
       .get<{ data: ProductDto[] }>('/products')
       .then((res) => {
         if (!active) return;
         setProducts(Array.isArray(res.data?.data) ? res.data.data : []);
       })
-      .catch(() => {
-        if (active) setProducts([]);
+      .catch((err: any) => {
+        if (!active) return;
+        setProducts([]);
+        setError(err?.response?.data?.message || 'Gagal memuat daftar produk dari server.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -98,6 +102,10 @@ export default function ProductSection({ onOrderClick }: { onOrderClick?: () => 
         {loading ? (
           <div className="metallic-glass rounded-xl sm:rounded-2xl p-8 text-center text-slate-300 text-sm">
             Memuat daftar produk dari database...
+          </div>
+        ) : error ? (
+          <div className="rounded-xl sm:rounded-2xl p-6 text-center bg-rose-950/80 border border-rose-500/40 text-rose-200 text-sm">
+            {error}
           </div>
         ) : products.length === 0 ? (
           <div className="metallic-glass rounded-xl sm:rounded-2xl p-8 text-center text-slate-300 text-sm">
