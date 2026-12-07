@@ -305,7 +305,25 @@ export const createProductOrder = async (req: Request, res: Response): Promise<v
         ]
       );
 
-      return { order: orderRes.rows[0], product: updatedProd };
+      const order = orderRes.rows[0];
+      const pesanNotif = [
+        `Pesanan produk baru ${orderCode}`,
+        `Pelanggan: ${cust.full_name} (${cust.no_whatsapp})`,
+        `Produk: ${prod.nama_barang} x${qty}`,
+        `Total: Rp${totalHarga.toLocaleString('id-ID')}`,
+      ].join('\n');
+
+      await c.query(
+        `INSERT INTO notifikasi (jenis, tujuan, isi_pesan, booking_id)
+         SELECT 'PesananProduk', s.telegram_chat_id, LEFT($1, 500), NULL
+         FROM setting_operasional s
+         WHERE s.setting_id = 1
+           AND s.telegram_chat_id IS NOT NULL
+           AND s.telegram_chat_id <> ''`,
+        [pesanNotif]
+      );
+
+      return { order, product: updatedProd };
     });
 
     if ('error' in out && out.error) {
