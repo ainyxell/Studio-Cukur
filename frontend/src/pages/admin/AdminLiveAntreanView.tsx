@@ -381,18 +381,20 @@ export default function AdminLiveAntreanView() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              setDownloadError('');
-              setDownloadRange({ dari: selectedDate, sampai: selectedDate });
-              setShowDownloadModal(true);
-            }}
-            className="h-10 px-4 rounded-xl bg-[#1c2432] border border-white/15 text-white text-xs font-bold uppercase tracking-wider cursor-pointer hover:bg-[#253042] hover:border-slate-300/40 hover:shadow-[0_10px_24px_rgba(0,0,0,0.35),0_0_14px_rgba(155,183,212,0.18)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center gap-1.5"
-          >
-            <span className="material-symbols-outlined text-[16px]">download</span>
-            <span>Download Antrean</span>
-          </button>
+          {!isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setDownloadError('');
+                setDownloadRange({ dari: selectedDate, sampai: selectedDate });
+                setShowDownloadModal(true);
+              }}
+              className="h-10 px-4 rounded-xl bg-[#1c2432] border border-white/15 text-white text-xs font-bold uppercase tracking-wider cursor-pointer hover:bg-[#253042] hover:border-slate-300/40 hover:shadow-[0_10px_24px_rgba(0,0,0,0.35),0_0_14px_rgba(155,183,212,0.18)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center gap-1.5"
+            >
+              <span className="material-symbols-outlined text-[16px]">download</span>
+              <span>Download Antrean</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={fetchAll}
