@@ -218,7 +218,7 @@ export default function CustomerShopView() {
               OFFICIAL PRODUCTS
             </span>
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
-              SHOP PRODUCTS
+              PRODUCT
             </h1>
             <p className="font-body text-xs sm:text-sm font-medium text-slate-700 max-w-2xl leading-relaxed">
               Pesan produk perawatan rambut &amp; styling resmi Studio Cukur. Pembayaran cash/QRIS langsung di studio.

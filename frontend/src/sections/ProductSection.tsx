@@ -69,7 +69,7 @@ export default function ProductSection({ onOrderClick }: { onOrderClick?: () => 
                 OFFICIAL PRODUCTS
               </span>
               <h2 className="mt-1 text-2xl sm:text-4xl lg:text-[42px] font-black uppercase tracking-tight text-neutral-900">
-                PRODUK
+                PRODUCT
               </h2>
               <p className="mt-1 text-xs font-medium text-slate-700 sm:text-sm lg:text-[15px]">
                 Geser ke samping untuk melihat seluruh produk resmi Studio Cukur. Pembayaran cash/QRIS langsung di studio.
