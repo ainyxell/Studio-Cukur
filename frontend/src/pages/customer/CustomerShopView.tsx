@@ -215,10 +215,10 @@ export default function CustomerShopView() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-5 pb-3 sm:pb-4 border-b border-black/10">
           <div className="space-y-1 sm:space-y-1.5">
             <span className="block text-xs font-bold uppercase tracking-widest text-slate-700 font-headline">
-              OFFICIAL PRODUCTS
+              PRODUK RESMI
             </span>
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-neutral-900 font-headline">
-              PRODUCT
+              PRODUK
             </h1>
             <p className="font-body text-xs sm:text-sm font-medium text-slate-700 max-w-2xl leading-relaxed">
               Pesan produk perawatan rambut &amp; styling resmi Studio Cukur. Pembayaran cash/QRIS langsung di studio.

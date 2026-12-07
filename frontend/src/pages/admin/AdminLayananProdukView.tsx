@@ -202,7 +202,7 @@ export default function AdminLayananProdukView() {
             MASTER KATALOG
           </span>
           <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-neutral-900 font-headline">
-            KATALOG TREATMENT
+            KATALOG LAYANAN
           </h1>
         </div>
         {canManage && (
@@ -212,7 +212,7 @@ export default function AdminLayananProdukView() {
             className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 hover:shadow-[0_10px_25px_rgba(0,0,0,0.35)] hover:scale-[1.02] active:scale-95 transition-all duration-200 flex items-center gap-1.5 self-start sm:self-auto"
           >
             <span className="material-symbols-outlined text-[16px]">add</span>
-            <span>Tambah Treatment</span>
+            <span>Tambah Layanan</span>
           </button>
         )}
       </div>

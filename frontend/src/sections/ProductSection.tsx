@@ -66,10 +66,10 @@ export default function ProductSection({ onOrderClick }: { onOrderClick?: () => 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <span className="block text-[11px] sm:text-xs lg:text-sm font-bold uppercase tracking-widest text-slate-600">
-                OFFICIAL PRODUCTS
+                OFFICIAL PRODUK
               </span>
               <h2 className="mt-1 text-2xl sm:text-4xl lg:text-[42px] font-black uppercase tracking-tight text-neutral-900">
-                PRODUCT
+                PRODUK
               </h2>
               <p className="mt-1 text-xs font-medium text-slate-700 sm:text-sm lg:text-[15px]">
                 Geser ke samping untuk melihat seluruh produk resmi Studio Cukur. Pembayaran cash/QRIS langsung di studio.
