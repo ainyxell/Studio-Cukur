@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import HeroSection from './sections/HeroSection';
 import PricelistSection from './sections/PricelistSection';
+import ProductSection from './sections/ProductSection';
 import QueueSection from './sections/QueueSection';
 import AboutSection from './sections/AboutSection';
 
@@ -36,6 +37,7 @@ function AppContent({
   setCurrentPage: (page: string) => void;
 }) {
   const { user, loading, logout } = useAuth();
+  const [customerInitialTab, setCustomerInitialTab] = useState('antrean');
 
   // Guard /admin dan /customer berdasarkan hasil GET /auth/me
   useEffect(() => {
@@ -143,7 +145,8 @@ function AppContent({
   }, [currentPage]);
 
   // Navigasi Satu Pintu: berdasarkan sesi /auth/me
-  const handlePortalEntry = () => {
+  const handlePortalEntry = (preferredCustomerTab = 'antrean') => {
+    setCustomerInitialTab(preferredCustomerTab);
     if (user) {
       const role = String(user.role || '').toLowerCase();
       if (role === 'admin' || role === 'superadmin') {
@@ -190,6 +193,7 @@ function AppContent({
     }
     return (
       <CustomerPortal
+        initialTab={customerInitialTab}
         onLogout={logout}
         onNavigateHome={() => setCurrentPage('home')}
         onNavigateAdmin={() => setCurrentPage('admin')}
@@ -214,12 +218,13 @@ function AppContent({
     <div className="homescreen-metallic-flow relative min-h-screen w-full flex flex-col">
       {/* Dynamic spotlight layer that follows mouse cursor */}
       <div className="cursor-spotlight-overlay" aria-hidden="true" />
-      <Navbar onLoginClick={handlePortalEntry} onLogout={logout} />
+      <Navbar onLoginClick={() => handlePortalEntry('antrean')} onLogout={logout} />
 
       <main className="flex-1 w-full">
         <HeroSection />
         <PricelistSection />
-        <QueueSection onBookingClick={handlePortalEntry} />
+        <ProductSection onOrderClick={() => handlePortalEntry('shop')} />
+        <QueueSection onBookingClick={() => handlePortalEntry('booking')} />
         <AboutSection />
       </main>
     </div>

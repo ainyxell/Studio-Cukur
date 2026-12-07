@@ -43,7 +43,7 @@ export default function PricelistSection() {
     }, [])
 
     return (
-        <Section id="pricelist">
+        <Section id="layanan">
             <div className="space-y-4 sm:space-y-6">
                 <Reveal>
                     <div>
@@ -51,7 +51,7 @@ export default function PricelistSection() {
                             SERVICES &amp; MENU
                         </span>
                         <h2 className="mt-1 text-2xl sm:text-4xl lg:text-[42px] font-black uppercase tracking-tight text-neutral-900">
-                            PRICELIST
+                            LAYANAN
                         </h2>
                         <p className="mt-1 text-xs font-medium text-slate-700 sm:text-sm lg:text-[15px]">
                             Pembayaran cash/QRIS langsung di studio

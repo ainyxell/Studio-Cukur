@@ -245,7 +245,7 @@ export default function CustomerTiketSayaView({
                 <li className="flex items-start gap-2">
                   <span className="text-[#9cb4cc] font-bold select-none">•</span>
                   <span>
-                    <strong className="text-white">Pembatalan Bebas:</strong> Batal gratis kapan saja minimal 20 menit sebelum waktu kedatangan.
+                    <strong className="text-white">Pembatalan Bebas:</strong> Batal gratis kapan saja minimal 10 menit sebelum waktu kedatangan.
                   </span>
                 </li>
               </ul>

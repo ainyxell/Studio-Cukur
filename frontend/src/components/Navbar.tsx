@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 
 const links = [
-    { href: '#pricelist', label: 'Pricelist' },
+    { href: '#layanan', label: 'Layanan' },
+    { href: '#produk', label: 'Produk' },
     { href: '#antrean', label: 'Lihat Antrean' },
     { href: '#info', label: 'Info Studio' },
 ];
@@ -25,7 +26,7 @@ export default function Navbar({ onLoginClick, onLogout }) {
         window.addEventListener('hashchange', handleHashChange);
 
         // Pantau posisi scroll section aktif di homescreen
-        const sectionIds = ['beranda', 'pricelist', 'antrean', 'info'];
+        const sectionIds = ['beranda', 'layanan', 'produk', 'antrean', 'info'];
 
         const updateActiveSection = () => {
             const scrollY = window.scrollY;

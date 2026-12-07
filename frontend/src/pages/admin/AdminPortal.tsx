@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import AdminLiveAntreanView from './AdminLiveAntreanView';
 import AdminLayananProdukView from './AdminLayananProdukView';
+import AdminProdukView from './AdminProdukView';
 import AdminInventarisView from './AdminInventarisView';
 import AdminRekapOmsetView from './AdminRekapOmsetView';
 import AdminJadwalLiburView from './AdminJadwalLiburView';
@@ -19,6 +20,7 @@ interface NavItem {
 const BASE_NAV_ITEMS: NavItem[] = [
   { id: 'live-antrean', label: 'Live Antrean', icon: 'view_kanban' },
   { id: 'layanan-produk', label: 'Katalog Layanan', icon: 'content_cut' },
+  { id: 'produk', label: 'Katalog Produk', icon: 'shopping_bag' },
   { id: 'inventaris', label: 'Inventaris & Stok', icon: 'inventory_2' },
   { id: 'rekap-omset', label: 'Rekap & Omset', icon: 'payments' },
   { id: 'jadwal-libur', label: 'Jadwal & Libur', icon: 'event_busy' },
@@ -406,6 +408,7 @@ export default function AdminPortal({
           <div key={activeTab} className="w-full max-w-7xl mx-auto flex-1 flex flex-col animate-fadeSlide px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-8">
             {activeTab === 'live-antrean' && <AdminLiveAntreanView />}
             {activeTab === 'layanan-produk' && <AdminLayananProdukView />}
+            {activeTab === 'produk' && <AdminProdukView />}
             {activeTab === 'inventaris' && <AdminInventarisView />}
             {activeTab === 'rekap-omset' && <AdminRekapOmsetView />}
             {activeTab === 'jadwal-libur' && <AdminJadwalLiburView />}

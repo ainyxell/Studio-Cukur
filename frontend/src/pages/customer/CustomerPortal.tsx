@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import CustomerAntreanView from './CustomerAntreanView';
 import CustomerBookingView from './CustomerBookingView';
 import CustomerPricelistView from './CustomerPricelistView';
+import CustomerShopView from './CustomerShopView';
 import CustomerRiwayatView from './CustomerRiwayatView';
 import CustomerTiketSayaView from './CustomerTiketSayaView';
 import TicketModal from './modals/TicketModal';
@@ -14,6 +15,7 @@ const NAV_TABS = [
   { id: 'antrean', label: 'ANTREAN' },
   { id: 'booking', label: 'BOOKING' },
   { id: 'pricelist', label: 'PRICELIST' },
+  { id: 'shop', label: 'PRODUK' },
   { id: 'riwayat', label: 'RIWAYAT' },
   { id: 'tiket-saya', label: 'TIKET SAYA' },
 ];
@@ -215,6 +217,7 @@ export default function CustomerPortal({
               }}
             />
           )}
+          {activeTab === 'shop' && <CustomerShopView />}
           {activeTab === 'riwayat' && (
             <CustomerRiwayatView
               onOpenTicket={handleOpenTicket}
@@ -241,6 +244,7 @@ export default function CustomerPortal({
             antrean: 'door_front',
             booking: 'calendar_month',
             pricelist: 'format_list_bulleted',
+            shop: 'shopping_bag',
             riwayat: 'history',
             'tiket-saya': 'confirmation_number',
           };
@@ -248,6 +252,7 @@ export default function CustomerPortal({
             antrean: 'Antrean',
             booking: 'Booking',
             pricelist: 'Harga',
+            shop: 'Produk',
             riwayat: 'Riwayat',
             'tiket-saya': 'Tiket',
           };
