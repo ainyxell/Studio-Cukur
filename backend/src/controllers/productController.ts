@@ -17,77 +17,37 @@ const actorOf = (req: Request) => ({
   ip: req.ip ?? '0.0.0.0',
 });
 
-interface ProductSchemaMeta {
-  table: 'products' | 'product';
-  idCol: string;
-  nameCol: string;
-  catCol: string;
-  specsCol: string | null;
-  descCol: string | null;
-  priceCol: string;
-  stockCol: string;
-  unitCol: string | null;
-  imageCol: string | null;
-  availCol: string | null;
-}
+const PRODUCT_COLS = `
+  product_id AS id,
+  nama_barang,
+  kategori,
+  COALESCE(specs, '') AS specs,
+  COALESCE(deskripsi_barang, '') AS deskripsi_barang,
+  harga_jual::int AS harga_jual,
+  stok::int AS stok,
+  COALESCE(satuan, 'Pcs') AS satuan,
+  COALESCE(image_url, '') AS image_url,
+  (stok > 0) AS tersedia
+`;
 
-let cachedProductMeta: ProductSchemaMeta | null = null;
-
-async function getProductMeta(): Promise<ProductSchemaMeta> {
-  if (cachedProductMeta) return cachedProductMeta;
-
-  const r = await pool.query<{ table_name: string; column_name: string }>(
-    `SELECT table_name, column_name
-     FROM information_schema.columns
-     WHERE table_schema = 'public' AND table_name IN ('products', 'product')`
-  );
-
-  const table: 'products' | 'product' = r.rows.some((x) => x.table_name === 'products')
-    ? 'products'
-    : 'product';
-  const cols = new Set(r.rows.filter((x) => x.table_name === table).map((x) => x.column_name));
-  if (cols.size === 0) {
-    throw new Error('Tabel products / product tidak ditemukan di database');
-  }
-
-  const pick = (candidates: string[]): string | null => candidates.find((c) => cols.has(c)) ?? null;
-
-  cachedProductMeta = {
-    table,
-    idCol: pick(['id', 'product_id']) ?? 'id',
-    nameCol: pick(['nama_barang', 'nama_produk', 'nama', 'name']) ?? 'nama_barang',
-    catCol: pick(['kategori', 'category']) ?? 'kategori',
-    specsCol: pick(['specs', 'spesifikasi']),
-    descCol: pick(['deskripsi_barang', 'deskripsi', 'description']),
-    priceCol: pick(['harga_jual', 'harga', 'price']) ?? 'harga_jual',
-    stockCol: pick(['stok', 'stock', 'jumlah']) ?? 'stok',
-    unitCol: pick(['satuan', 'unit']),
-    imageCol: pick(['image_url', 'gambar_url', 'image']),
-    availCol: pick(['tersedia', 'is_active', 'aktif']),
-  };
-  return cachedProductMeta;
-}
-
-function selectCols(m: ProductSchemaMeta): string {
-  return [
-    `${m.idCol} AS id`,
-    `${m.nameCol} AS nama_barang`,
-    `${m.catCol} AS kategori`,
-    m.specsCol ? `COALESCE(${m.specsCol}, '') AS specs` : `'' AS specs`,
-    m.descCol ? `COALESCE(${m.descCol}, '') AS deskripsi_barang` : `'' AS deskripsi_barang`,
-    `${m.priceCol}::int AS harga_jual`,
-    `${m.stockCol}::int AS stok`,
-    m.unitCol ? `COALESCE(${m.unitCol}, 'Pcs') AS satuan` : `'Pcs' AS satuan`,
-    m.imageCol ? `COALESCE(${m.imageCol}, '') AS image_url` : `'' AS image_url`,
-    m.availCol ? `${m.availCol} AS tersedia` : `(${m.stockCol} > 0) AS tersedia`,
-  ].join(', ');
-}
+const ORDER_COLS = `
+  order_id AS id,
+  order_code,
+  customer_name,
+  customer_phone,
+  nama_barang,
+  kategori,
+  qty::int AS qty,
+  harga_satuan::int AS harga_satuan,
+  total_harga::int AS total_harga,
+  status,
+  created_at
+`;
 
 // GET /products  (Publik)
 export const listProducts = async (_req: Request, res: Response): Promise<void> => {
   try {
-    const m = await getProductMeta();
-    const r = await pool.query(`SELECT ${selectCols(m)} FROM ${m.table} ORDER BY ${m.nameCol} ASC`);
+    const r = await pool.query(`SELECT ${PRODUCT_COLS} FROM products ORDER BY nama_barang ASC`);
     res.json({ data: r.rows });
   } catch (err) {
     console.error(err);
@@ -102,31 +62,15 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     res.status(400).json({ message: body.error.issues[0].message });
     return;
   }
-  const { nama_barang, kategori, specs, deskripsi_barang, harga_jual, stok, satuan, image_url, tersedia } = body.data;
-  const isAvailable = tersedia ?? stok > 0;
+  const { nama_barang, kategori, specs, deskripsi_barang, harga_jual, stok, satuan, image_url } = body.data;
 
   try {
-    const m = await getProductMeta();
-    const pairs: Array<[string, unknown]> = [
-      [m.nameCol, nama_barang],
-      [m.catCol, kategori],
-      [m.priceCol, harga_jual],
-      [m.stockCol, stok],
-    ];
-    if (m.specsCol) pairs.push([m.specsCol, specs]);
-    if (m.descCol) pairs.push([m.descCol, deskripsi_barang]);
-    if (m.unitCol) pairs.push([m.unitCol, satuan]);
-    if (m.imageCol) pairs.push([m.imageCol, image_url]);
-    if (m.availCol) pairs.push([m.availCol, isAvailable]);
-
-    const colNames = pairs.map(([c]) => c).join(', ');
-    const placeholders = pairs.map((_, i) => `$${i + 1}`).join(', ');
-    const values = pairs.map(([, v]) => v);
-
     const created = await withTx(actorOf(req), async (c) => {
       const r = await c.query(
-        `INSERT INTO ${m.table} (${colNames}) VALUES (${placeholders}) RETURNING ${selectCols(m)}`,
-        values
+        `INSERT INTO products (nama_barang, kategori, specs, deskripsi_barang, harga_jual, stok, satuan, image_url)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING ${PRODUCT_COLS}`,
+        [nama_barang, kategori, specs, deskripsi_barang, harga_jual, stok, satuan, image_url]
       );
       return r.rows[0];
     });
@@ -140,6 +84,8 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     res.status(500).json({ message: 'Terjadi kesalahan server' });
   }
 };
+
+// PATCH /products/:id  (Admin)
 export const updateProduct = async (req: Request, res: Response): Promise<void> => {
   const id = idParamSchema.safeParse(req.params);
   if (!id.success) {
@@ -152,40 +98,23 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const data = { ...body.data };
-  if (data.stok !== undefined && data.tersedia === undefined) {
-    data.tersedia = data.stok > 0;
+  const allowed = ['nama_barang', 'kategori', 'specs', 'deskripsi_barang', 'harga_jual', 'stok', 'satuan', 'image_url'] as const;
+  const fields = allowed
+    .filter((k) => body.data[k] !== undefined)
+    .map((k) => [k, body.data[k]] as const);
+
+  if (fields.length === 0) {
+    res.status(400).json({ message: 'Tidak ada kolom valid untuk diperbarui' });
+    return;
   }
 
+  const sets = fields.map(([col], i) => `${col} = $${i + 2}`).join(', ');
+  const values = fields.map(([, v]) => v);
+
   try {
-    const m = await getProductMeta();
-    const colMap: Record<string, string | null> = {
-      nama_barang: m.nameCol,
-      kategori: m.catCol,
-      specs: m.specsCol,
-      deskripsi_barang: m.descCol,
-      harga_jual: m.priceCol,
-      stok: m.stockCol,
-      satuan: m.unitCol,
-      image_url: m.imageCol,
-      tersedia: m.availCol,
-    };
-
-    const fields = Object.entries(data)
-      .filter(([k, v]) => v !== undefined && colMap[k])
-      .map(([k, v]) => [colMap[k]!, v] as const);
-
-    if (fields.length === 0) {
-      res.status(400).json({ message: 'Tidak ada kolom valid untuk diperbarui' });
-      return;
-    }
-
-    const sets = fields.map(([col], i) => `${col} = $${i + 2}`).join(', ');
-    const values = fields.map(([, v]) => v);
-
     const updated = await withTx(actorOf(req), async (c) => {
       const r = await c.query(
-        `UPDATE ${m.table} SET ${sets}, updated_at = now() WHERE ${m.idCol} = $1 RETURNING ${selectCols(m)}`,
+        `UPDATE products SET ${sets}, updated_at = now() WHERE product_id = $1 RETURNING ${PRODUCT_COLS}`,
         [id.data.id, ...values]
       );
       return r.rows[0] ?? null;
@@ -214,10 +143,9 @@ export const deleteProduct = async (req: Request, res: Response): Promise<void> 
   }
 
   try {
-    const m = await getProductMeta();
     const deleted = await withTx(actorOf(req), async (c) => {
       const r = await c.query(
-        `DELETE FROM ${m.table} WHERE ${m.idCol} = $1 RETURNING ${m.idCol} AS id, ${m.nameCol} AS nama_barang`,
+        'DELETE FROM products WHERE product_id = $1 RETURNING product_id AS id, nama_barang',
         [id.data.id]
       );
       return r.rows[0] ?? null;
@@ -248,10 +176,9 @@ export const createProductOrder = async (req: Request, res: Response): Promise<v
   const userId = req.user!.id;
 
   try {
-    const m = await getProductMeta();
     const out = await withTx(actorOf(req), async (c) => {
       const prodRes = await c.query(
-        `SELECT ${selectCols(m)} FROM ${m.table} WHERE ${m.idCol} = $1 FOR UPDATE`,
+        `SELECT ${PRODUCT_COLS} FROM products WHERE product_id = $1 FOR UPDATE`,
         [product_id]
       );
       const prod = prodRes.rows[0];
@@ -271,12 +198,10 @@ export const createProductOrder = async (req: Request, res: Response): Promise<v
       if (!cust) return { error: [401, 'Akun customer tidak aktif'] as const };
 
       const nextStok = prod.stok - qty;
-      const availAssign = m.availCol ? `, ${m.availCol} = $3` : '';
-      const updParams = m.availCol ? [product_id, nextStok, nextStok > 0] : [product_id, nextStok];
       const updatedProd = (
         await c.query(
-          `UPDATE ${m.table} SET ${m.stockCol} = $2${availAssign}, updated_at = now() WHERE ${m.idCol} = $1 RETURNING ${selectCols(m)}`,
-          updParams
+          `UPDATE products SET stok = $2, updated_at = now() WHERE product_id = $1 RETURNING ${PRODUCT_COLS}`,
+          [product_id, nextStok]
         )
       ).rows[0];
 
@@ -288,9 +213,7 @@ export const createProductOrder = async (req: Request, res: Response): Promise<v
            (order_code, product_id, user_id, customer_name, customer_phone,
             nama_barang, kategori, qty, harga_satuan, total_harga, status)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending')
-         RETURNING order_id AS id, order_code, customer_name, customer_phone, nama_barang, kategori,
-                   qty::int AS qty, harga_satuan::int AS harga_satuan, total_harga::int AS total_harga,
-                   status, created_at`,
+         RETURNING ${ORDER_COLS}`,
         [
           orderCode,
           product_id,
@@ -380,11 +303,7 @@ export const exportProductOrders = async (req: Request, res: Response): Promise<
   const { where, params } = buildOrderWhere(q.data);
   try {
     const r = await pool.query(
-      `SELECT order_id AS id, order_code, customer_name, customer_phone, nama_barang, kategori,
-              qty::int AS qty, harga_satuan::int AS harga_satuan, total_harga::int AS total_harga,
-              status, created_at
-       FROM product_orders ${where}
-       ORDER BY created_at DESC`,
+      `SELECT ${ORDER_COLS} FROM product_orders ${where} ORDER BY created_at DESC`,
       params
     );
     res.json({ data: r.rows });
@@ -415,9 +334,7 @@ export const listProductOrders = async (req: Request, res: Response): Promise<vo
     const limitParam = `$${params.length + 1}`;
     const offsetParam = `$${params.length + 2}`;
     const listSql = `
-      SELECT order_id AS id, order_code, customer_name, customer_phone, nama_barang, kategori,
-             qty::int AS qty, harga_satuan::int AS harga_satuan, total_harga::int AS total_harga,
-             status, created_at
+      SELECT ${ORDER_COLS}
       FROM product_orders ${where}
       ORDER BY created_at DESC
       LIMIT ${limitParam} OFFSET ${offsetParam}`;
@@ -466,7 +383,6 @@ export const updateProductOrderStatus = async (req: Request, res: Response): Pro
   const nextStatus = body.data.status;
 
   try {
-    const m = await getProductMeta();
     const out = await withTx(actorOf(req), async (c) => {
       const ordRes = await c.query(
         'SELECT order_id AS id, product_id, qty::int AS qty, status FROM product_orders WHERE order_id = $1 FOR UPDATE',
@@ -477,32 +393,27 @@ export const updateProductOrderStatus = async (req: Request, res: Response): Pro
       if (ord.status === nextStatus) return { order: ord };
 
       if (ord.status !== 'dibatalkan' && nextStatus === 'dibatalkan') {
-        const availRestore = m.availCol ? `, ${m.availCol} = TRUE` : '';
         await c.query(
-          `UPDATE ${m.table} SET ${m.stockCol} = ${m.stockCol} + $2${availRestore}, updated_at = now() WHERE ${m.idCol} = $1`,
+          'UPDATE products SET stok = stok + $2, updated_at = now() WHERE product_id = $1',
           [ord.product_id, ord.qty]
         );
       } else if (ord.status === 'dibatalkan' && nextStatus !== 'dibatalkan') {
         const prodRes = await c.query(
-          `SELECT ${m.stockCol}::int AS stok FROM ${m.table} WHERE ${m.idCol} = $1 FOR UPDATE`,
+          'SELECT stok::int AS stok FROM products WHERE product_id = $1 FOR UPDATE',
           [ord.product_id]
         );
         const prod = prodRes.rows[0];
         if (!prod || prod.stok < ord.qty) {
           return { error: [409, 'Stok produk tidak mencukupi untuk mengaktifkan pesanan kembali'] as const };
         }
-        const availDeduct = m.availCol ? `, ${m.availCol} = (${m.stockCol} - $2) > 0` : '';
         await c.query(
-          `UPDATE ${m.table} SET ${m.stockCol} = ${m.stockCol} - $2${availDeduct}, updated_at = now() WHERE ${m.idCol} = $1`,
+          'UPDATE products SET stok = stok - $2, updated_at = now() WHERE product_id = $1',
           [ord.product_id, ord.qty]
         );
       }
 
       const updRes = await c.query(
-        `UPDATE product_orders SET status = $2, updated_at = now() WHERE order_id = $1
-         RETURNING order_id AS id, order_code, customer_name, customer_phone, nama_barang, kategori,
-                   qty::int AS qty, harga_satuan::int AS harga_satuan, total_harga::int AS total_harga,
-                   status, created_at`,
+        `UPDATE product_orders SET status = $2, updated_at = now() WHERE order_id = $1 RETURNING ${ORDER_COLS}`,
         [id.data.id, nextStatus]
       );
       return { order: updRes.rows[0] };
