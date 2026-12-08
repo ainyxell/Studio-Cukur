@@ -26,7 +26,7 @@ const app = express();
 
 // Di belakang Cloudflare Tunnel hanya ada 1 proxy. Tanpa ini req.ip berisi IP tunnel, bukan IP pengunjung,
 // sehingga pembatas request, IP di audit log, dan verifikasi Turnstile menjadi salah.
-app.set('trust proxy', 1);
+app.set('trust proxy', 2);
 
 // Header keamanan standar dan menyembunyikan X-Powered-By.
 // CSP dimatikan saat development supaya Swagger UI lokal tidak rusak.
