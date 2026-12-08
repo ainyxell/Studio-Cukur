@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { tanggalHariIni } from '../../lib/jam';
 import { downloadCsv } from '../../lib/csv';
 import OmsetTrendChart, {
@@ -40,6 +41,8 @@ function buildDateRange(endDateStr: string, days: number): string[] {
 }
 
 export default function AdminRekapOmsetView() {
+  const { user } = useAuth();
+  const canDownloadCsv = String(user?.role || '').toLowerCase() === 'admin';
   const todayStr = useMemo(() => tanggalHariIni(), []);
   const [tanggal, setTanggal] = useState(todayStr);
   const [period, setPeriod] = useState<ChartPeriod>(1);
@@ -217,15 +220,17 @@ export default function AdminRekapOmsetView() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={handleDownloadCsv}
-            disabled={loading || filteredTransactions.length === 0}
-            className="h-10 px-4 rounded-xl bg-[#1c2432] hover:bg-[#253144] border border-white/15 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
-          >
-            <span className="material-symbols-outlined text-[16px]">download</span>
-            <span>Download CSV</span>
-          </button>
+          {canDownloadCsv && (
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
+              disabled={loading || filteredTransactions.length === 0}
+              className="h-10 px-4 rounded-xl bg-[#1c2432] hover:bg-[#253144] border border-white/15 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <span className="material-symbols-outlined text-[16px]">download</span>
+              <span>Download CSV</span>
+            </button>
+          )}
           <input
             type="date"
             aria-label="Pilih tanggal acuan rekap"

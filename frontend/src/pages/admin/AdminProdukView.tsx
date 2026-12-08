@@ -724,15 +724,17 @@ export default function AdminProdukView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={handleDownloadOrdersCsv}
-              disabled={loadingOrders || orders.length === 0}
-              className="px-3.5 py-2 rounded-xl bg-[#131922] border border-white/15 text-slate-200 hover:text-white hover:border-[#a7c9f8]/40 text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-45 disabled:cursor-not-allowed"
-            >
-              <span className="material-symbols-outlined text-[16px]">download</span>
-              <span>Download CSV</span>
-            </button>
+            {canManage && (
+              <button
+                type="button"
+                onClick={handleDownloadOrdersCsv}
+                disabled={loadingOrders || orders.length === 0}
+                className="px-3.5 py-2 rounded-xl bg-[#131922] border border-white/15 text-slate-200 hover:text-white hover:border-[#a7c9f8]/40 text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <span className="material-symbols-outlined text-[16px]">download</span>
+                <span>Download CSV</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={fetchOrders}

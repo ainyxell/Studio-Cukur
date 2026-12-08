@@ -293,24 +293,26 @@ export default function AdminInventarisView() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={handleDownloadCsv}
-            disabled={loading || filteredItems.length === 0}
-            className="px-4 py-2.5 rounded-xl bg-[#1c2432] text-white border border-white/15 text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-[#253144] flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
-          >
-            <span className="material-symbols-outlined text-[16px]">download</span>
-            <span>Download CSV</span>
-          </button>
           {canManage && (
-            <button
-              type="button"
-              onClick={openAdd}
-              className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 flex items-center gap-1.5 transition-all active:scale-95"
-            >
-              <span className="material-symbols-outlined text-[16px]">add</span>
-              <span>Tambah Barang</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleDownloadCsv}
+                disabled={loading || filteredItems.length === 0}
+                className="px-4 py-2.5 rounded-xl bg-[#1c2432] text-white border border-white/15 text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-[#253144] flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <span className="material-symbols-outlined text-[16px]">download</span>
+                <span>Download CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={openAdd}
+                className="px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-headline font-black uppercase tracking-wider shadow-lg cursor-pointer hover:bg-neutral-800 flex items-center gap-1.5 transition-all active:scale-95"
+              >
+                <span className="material-symbols-outlined text-[16px]">add</span>
+                <span>Tambah Barang</span>
+              </button>
+            </>
           )}
         </div>
       </div>
