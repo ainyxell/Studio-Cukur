@@ -7,12 +7,10 @@ const ALWAYS = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'];
 const PRODUCTION_ONLY = [
   'TURNSTILE_SECRET_KEY',
   'FRONTEND_URL',
-  'SMTP_HOST',
-  'SMTP_PORT',
-  'SMTP_USER',
-  'SMTP_PASS',
   'MAIL_FROM',
 ];
+
+const SMTP_VARS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'];
 
 // Kunci uji Cloudflare Turnstile (1x000...AA, 2x000...AA, 3x000...AA) tidak boleh dipakai di produksi
 const TURNSTILE_TEST_KEY = /^[123]x0+AA$/;
@@ -29,6 +27,9 @@ export function validateEnv(): void {
 
   if (isProd) {
     for (const k of PRODUCTION_ONLY) if (!get(k)) problems.push(`${k} belum diisi (wajib di produksi)`);
+    if (!get('RESEND_API_KEY')) {
+      for (const k of SMTP_VARS) if (!get(k)) problems.push(`${k} belum diisi (atau isi RESEND_API_KEY)`);
+    }
 
     if (TURNSTILE_TEST_KEY.test(get('TURNSTILE_SECRET_KEY'))) {
       problems.push('TURNSTILE_SECRET_KEY masih kunci uji Cloudflare, ganti dengan kunci asli');
