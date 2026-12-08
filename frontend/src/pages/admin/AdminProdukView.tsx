@@ -448,10 +448,10 @@ export default function AdminProdukView() {
     setDeletingId(item.id);
     try {
       await api.delete(`/products/${item.id}`);
-      showToast(`Produk "${item.nama_barang}" berhasil dihapus.`);
+      showToast(`Produk "${item.nama_barang}" berhasil dinonaktifkan.`);
       await fetchProducts();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Gagal menghapus produk.', 'error');
+      showToast(err?.response?.data?.message || 'Gagal menonaktifkan produk.', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -687,9 +687,9 @@ export default function AdminProdukView() {
                               disabled={deletingId === p.id}
                               onClick={() => handleDeleteProduct(p)}
                               className="p-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition-all duration-200 cursor-pointer border border-white/5 hover:border-rose-500/30 hover:scale-110 active:scale-90 disabled:opacity-50"
-                              title="Hapus Produk"
+                              title="Nonaktifkan Produk"
                             >
-                              <span className="material-symbols-outlined text-[16px]">delete</span>
+                              <span className="material-symbols-outlined text-[16px]">block</span>
                             </button>
                           </div>
                         </td>

@@ -1,6 +1,36 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { tanggalHariIni } from '../../lib/jam';
+
+const ACTIVE_STATUSES = new Set(['menunggu', 'dipanggil', 'dilayani']);
+const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+interface ActiveTicket {
+  id: string;
+  nomor: string;
+  treatment: string;
+  jam_mulai: string;
+  jam_selesai: string;
+  status: string;
+  tanggal?: string;
+  urutan?: number;
+  harga?: number | null;
+}
+
+function dayDistanceFromToday(dateStr: string | undefined, todayStr: string): number {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return Number.MAX_SAFE_INTEGER;
+  const targetMs = Date.parse(`${dateStr}T00:00:00Z`);
+  const todayMs = Date.parse(`${todayStr}T00:00:00Z`);
+  if (Number.isNaN(targetMs) || Number.isNaN(todayMs)) return Number.MAX_SAFE_INTEGER;
+  return Math.abs(Math.round((targetMs - todayMs) / 86400000));
+}
+
+function formatTanggalPendek(dateStr?: string): string {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '-';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return `${String(d).padStart(2, '0')} ${BULAN_PENDEK[m - 1] || ''} ${y}`;
+}
 
 export default function CustomerTiketSayaView({
   onCancelTicket,
@@ -12,75 +42,77 @@ export default function CustomerTiketSayaView({
   refreshKey?: number;
 }) {
   const { user } = useAuth();
-  const [ticket, setTicket] = useState<any>(null);
+  const [tickets, setTickets] = useState<ActiveTicket[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchMyTicket = useCallback(async () => {
+  const fetchMyTickets = useCallback(async () => {
     setLoading(true);
     try {
-      // Cek antrean hari ini terlebih dahulu
-      const liveRes = await api.get('/queues/live');
-      const liveItems = Array.isArray(liveRes.data?.data) ? liveRes.data.data : [];
-      const activeLive = liveItems.find(
-        (q: any) => q.is_mine && ['menunggu', 'dipanggil', 'dilayani'].includes(String(q.status).toLowerCase())
-      );
+      const todayStr = tanggalHariIni();
+      const map = new Map<string, ActiveTicket>();
 
-      if (activeLive) {
-        setTicket({
-          id: activeLive.id,
-          nomor: activeLive.nomor,
-          treatment: activeLive.treatment,
-          jam_mulai: activeLive.jam_mulai,
-          jam_selesai: activeLive.jam_selesai,
-          status: activeLive.status,
-          tanggal: liveRes.data?.tanggal,
-          urutan: activeLive.urutan,
-          harga: activeLive.harga,
+      const [liveRes, txRes] = await Promise.all([
+        api.get('/queues/live').catch(() => null),
+        user?.id
+          ? api.get(`/users/${user.id}/transactions`, {
+              params: { jenis: 'layanan', page: 1, limit: 50 },
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const txRows = Array.isArray(txRes?.data?.data) ? txRes.data.data : [];
+      for (const t of txRows) {
+        if (!ACTIVE_STATUSES.has(String(t.status || '').toLowerCase())) continue;
+        map.set(String(t.id), {
+          id: String(t.id),
+          nomor: t.nomor,
+          treatment: t.treatment,
+          jam_mulai: t.jam_mulai,
+          jam_selesai: t.jam_selesai,
+          status: t.status,
+          tanggal: t.waktu ? String(t.waktu).slice(0, 10) : undefined,
+          harga: t.nominal ?? null,
         });
-        setLoading(false);
-        return;
       }
 
-      // Jika tidak ada hari ini, cek transaksi aktif (booking untuk hari mendatang)
-      if (user?.id) {
-        const txRes = await api.get(`/users/${user.id}/transactions`, {
-          params: { jenis: 'layanan', page: 1, limit: 5 },
+      const liveItems = Array.isArray(liveRes?.data?.data) ? liveRes.data.data : [];
+      const liveDate = liveRes?.data?.tanggal;
+      for (const q of liveItems) {
+        if (!q.is_mine || !ACTIVE_STATUSES.has(String(q.status || '').toLowerCase())) continue;
+        const existing = map.get(String(q.id));
+        map.set(String(q.id), {
+          id: String(q.id),
+          nomor: q.nomor,
+          treatment: q.treatment,
+          jam_mulai: q.jam_mulai,
+          jam_selesai: q.jam_selesai,
+          status: q.status,
+          tanggal: liveDate || existing?.tanggal,
+          urutan: q.urutan,
+          harga: q.harga ?? existing?.harga ?? null,
         });
-        const txRows = Array.isArray(txRes.data?.data) ? txRes.data.data : [];
-        const activeTx = txRows.find((t: any) =>
-          ['menunggu', 'dipanggil', 'dilayani'].includes(String(t.status).toLowerCase())
-        );
-        if (activeTx) {
-          setTicket({
-            id: activeTx.id,
-            nomor: activeTx.nomor,
-            treatment: activeTx.treatment,
-            jam_mulai: activeTx.jam_mulai,
-            jam_selesai: activeTx.jam_selesai,
-            status: activeTx.status,
-            tanggal: activeTx.waktu ? String(activeTx.waktu).slice(0, 10) : undefined,
-            nominal: activeTx.nominal,
-            harga: activeTx.nominal,
-          });
-          setLoading(false);
-          return;
-        }
       }
 
-      setTicket(null);
+      const sorted = Array.from(map.values()).sort((a, b) => {
+        const distA = dayDistanceFromToday(a.tanggal, todayStr);
+        const distB = dayDistanceFromToday(b.tanggal, todayStr);
+        if (distA !== distB) return distA - distB;
+        const dateCmp = String(a.tanggal || '').localeCompare(String(b.tanggal || ''));
+        if (dateCmp !== 0) return dateCmp;
+        return String(a.jam_mulai || '').localeCompare(String(b.jam_mulai || ''));
+      });
+
+      setTickets(sorted);
     } catch {
-      setTicket(null);
+      setTickets([]);
     } finally {
       setLoading(false);
     }
   }, [user?.id]);
 
   useEffect(() => {
-    fetchMyTicket();
-  }, [fetchMyTicket, refreshKey]);
-
-  const canCancel = ticket && String(ticket.status).toLowerCase() === 'menunggu';
-  const ticketPrice = ticket?.harga ?? ticket?.nominal ?? null;
+    fetchMyTickets();
+  }, [fetchMyTickets, refreshKey]);
 
   return (
     <div className="w-full max-w-full min-w-0 bg-transparent flex-grow overflow-x-hidden">
@@ -99,7 +131,7 @@ export default function CustomerTiketSayaView({
           </div>
           <button
             type="button"
-            onClick={fetchMyTicket}
+            onClick={fetchMyTickets}
             className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-[#18212c]/90 border border-white/15 px-3.5 py-1.5 text-[10px] sm:text-xs font-semibold tracking-wider text-white shadow-md cursor-pointer hover:bg-[#223041]"
           >
             <span className="material-symbols-outlined text-[15px]">refresh</span>
@@ -111,7 +143,7 @@ export default function CustomerTiketSayaView({
           <div className="metallic-glass rounded-2xl p-8 text-center text-slate-300 text-sm bg-[#1c2432]/95 border border-white/20">
             Memuat tiket aktif dari database...
           </div>
-        ) : !ticket ? (
+        ) : tickets.length === 0 ? (
           <div className="animate-cardFadeIn metallic-glass rounded-2xl p-10 text-center bg-[#1c2432]/95 border border-white/20 space-y-4">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-300">
               <span className="material-symbols-outlined text-3xl">confirmation_number</span>
@@ -136,89 +168,101 @@ export default function CustomerTiketSayaView({
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-            <div className="animate-cardFadeIn lg:col-span-7 metallic-glass rounded-2xl overflow-hidden shadow-2xl bg-[#1c2432]/95 border border-white/20">
-              <div className="h-1 w-full bg-gradient-to-r from-[#7b92ad] via-white to-[#7b92ad]" />
-              <div className="p-5 sm:p-7 space-y-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-headline font-black text-sm text-white tracking-wider uppercase">
-                      STUDIO CUKUR BOYOLALI
-                    </h2>
-                    <p className="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">
-                      CHAIR RESERVATION PASS
-                    </p>
-                  </div>
-                  <span className="px-3 py-1 rounded-full text-[11px] font-headline font-bold uppercase tracking-wider bg-blue-500/20 text-blue-200 border border-blue-400/30">
-                    {ticket.status}
-                  </span>
-                </div>
-
-                <div className="p-5 rounded-xl bg-[#141b25] border border-white/10 text-center space-y-1">
-                  <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">
-                    NOMOR ANTREAN ANDA
-                  </span>
-                  <div className="font-headline font-black text-4xl sm:text-5xl text-white tracking-tight">
-                    {ticket.nomor}
-                  </div>
-                  <p className="text-xs text-slate-300">{user?.fullName || '-'}</p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
-                    <span className="block text-[10px] uppercase text-slate-400 font-bold">Layanan</span>
-                    <span className="font-bold text-white mt-0.5 block">{ticket.treatment}</span>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
-                    <span className="block text-[10px] uppercase text-slate-400 font-bold">Jadwal Slot</span>
-                    <span className="font-bold text-white mt-0.5 block">
-                      {ticket.jam_mulai} - {ticket.jam_selesai} WIB
-                    </span>
-                  </div>
-                </div>
-
-                {/* Rincian Harga */}
-                <div className="p-3.5 sm:p-4 rounded-xl bg-[#141b25] border border-white/10 space-y-2 text-xs">
-                  <span className="block text-[10px] uppercase text-slate-400 font-bold tracking-wider">
-                    Rincian Harga
-                  </span>
-                  <div className="flex items-center justify-between gap-2 text-slate-300">
-                    <span className="truncate">{ticket.treatment}</span>
-                    <span className="font-semibold text-white tabular-nums shrink-0">
-                      {ticketPrice !== null ? `Rp ${Number(ticketPrice).toLocaleString('id-ID')}` : '-'}
-                    </span>
-                  </div>
-                  <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                      Total Bayar (Di Kasir)
-                    </span>
-                    <span className="font-headline font-black text-sm sm:text-base text-[#cbd9e6] tabular-nums shrink-0">
-                      {ticketPrice !== null ? `Rp ${Number(ticketPrice).toLocaleString('id-ID')}` : '-'}
-                    </span>
-                  </div>
-                </div>
-
-                {canCancel && onCancelTicket && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onCancelTicket({
-                        id: ticket.id,
-                        nomor: ticket.nomor,
-                        jam_mulai: ticket.jam_mulai,
-                        tanggal: ticket.tanggal,
-                        harga: ticketPrice ?? undefined,
-                      })
-                    }
-                    className="w-full h-11 rounded-xl bg-[#9e3546]/20 hover:bg-[#9e3546]/35 border border-[#c97885]/40 text-[#f0c4cb] text-xs font-headline font-bold uppercase tracking-wider transition-all cursor-pointer active:scale-[0.98]"
+            <div className="lg:col-span-7 space-y-5">
+              {tickets.map((ticket) => {
+                const canCancel = String(ticket.status).toLowerCase() === 'menunggu';
+                const ticketPrice = ticket.harga ?? null;
+                return (
+                  <div
+                    key={ticket.id}
+                    className="animate-cardFadeIn metallic-glass rounded-2xl overflow-hidden shadow-2xl bg-[#1c2432]/95 border border-white/20"
                   >
-                    BATALKAN ANTREAN INI
-                  </button>
-                )}
-              </div>
+                    <div className="h-1 w-full bg-gradient-to-r from-[#7b92ad] via-white to-[#7b92ad]" />
+                    <div className="p-5 sm:p-7 space-y-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <h2 className="font-headline font-black text-sm text-white tracking-wider uppercase">
+                            STUDIO CUKUR BOYOLALI
+                          </h2>
+                          <p className="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">
+                            CHAIR RESERVATION PASS
+                          </p>
+                        </div>
+                        <span className="px-3 py-1 rounded-full text-[11px] font-headline font-bold uppercase tracking-wider bg-blue-500/20 text-blue-200 border border-blue-400/30">
+                          {ticket.status}
+                        </span>
+                      </div>
+
+                      <div className="p-5 rounded-xl bg-[#141b25] border border-white/10 text-center space-y-1">
+                        <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">
+                          NOMOR ANTREAN ANDA
+                        </span>
+                        <div className="font-headline font-black text-4xl sm:text-5xl text-white tracking-tight">
+                          {ticket.nomor}
+                        </div>
+                        <p className="text-xs text-slate-300">{user?.fullName || '-'}</p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
+                          <span className="block text-[10px] uppercase text-slate-400 font-bold">Layanan</span>
+                          <span className="font-bold text-white mt-0.5 block">{ticket.treatment}</span>
+                        </div>
+                        <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
+                          <span className="block text-[10px] uppercase text-slate-400 font-bold">Jadwal Slot</span>
+                          <span className="font-bold text-white mt-0.5 block">
+                            {ticket.tanggal ? `${formatTanggalPendek(ticket.tanggal)} • ` : ''}
+                            {ticket.jam_mulai} - {ticket.jam_selesai} WIB
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Rincian Harga */}
+                      <div className="p-3.5 sm:p-4 rounded-xl bg-[#141b25] border border-white/10 space-y-2 text-xs">
+                        <span className="block text-[10px] uppercase text-slate-400 font-bold tracking-wider">
+                          Rincian Harga
+                        </span>
+                        <div className="flex items-center justify-between gap-2 text-slate-300">
+                          <span className="truncate">{ticket.treatment}</span>
+                          <span className="font-semibold text-white tabular-nums shrink-0">
+                            {ticketPrice !== null ? `Rp ${Number(ticketPrice).toLocaleString('id-ID')}` : '-'}
+                          </span>
+                        </div>
+                        <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                            Total Bayar (Di Kasir)
+                          </span>
+                          <span className="font-headline font-black text-sm sm:text-base text-[#cbd9e6] tabular-nums shrink-0">
+                            {ticketPrice !== null ? `Rp ${Number(ticketPrice).toLocaleString('id-ID')}` : '-'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {canCancel && onCancelTicket && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onCancelTicket({
+                              id: ticket.id,
+                              nomor: ticket.nomor,
+                              jam_mulai: ticket.jam_mulai,
+                              tanggal: ticket.tanggal,
+                              harga: ticketPrice ?? undefined,
+                            })
+                          }
+                          className="w-full h-11 rounded-xl bg-[#9e3546]/20 hover:bg-[#9e3546]/35 border border-[#c97885]/40 text-[#f0c4cb] text-xs font-headline font-bold uppercase tracking-wider transition-all cursor-pointer active:scale-[0.98]"
+                        >
+                          BATALKAN ANTREAN INI
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
-            {/* Card 2: PANDUAN & KEBIJAKAN STUDIO (Matching Screenshot) */}
-            <div className="animate-cardFadeIn lg:col-span-5 metallic-glass group relative rounded-xl sm:rounded-2xl p-3.5 sm:p-6 space-y-2.5 sm:space-y-4 shadow-xl backdrop-blur-md bg-[#1c2432]/95 border border-white/20 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-slate-300/40 hover:bg-[#1c2635] hover:shadow-[0_24px_50px_rgba(0,0,0,0.4),0_0_24px_rgba(155,183,212,0.2)] overflow-hidden">
+            {/* Card 2: PANDUAN & KEBIJAKAN STUDIO */}
+            <div className="animate-cardFadeIn lg:col-span-5 lg:sticky lg:top-24 metallic-glass group relative rounded-xl sm:rounded-2xl p-3.5 sm:p-6 space-y-2.5 sm:space-y-4 shadow-xl backdrop-blur-md bg-[#1c2432]/95 border border-white/20 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-slate-300/40 hover:bg-[#1c2635] hover:shadow-[0_24px_50px_rgba(0,0,0,0.4),0_0_24px_rgba(155,183,212,0.2)] overflow-hidden">
               <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#7b92ad]/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
               <div className="flex items-center gap-2 pb-2 border-b border-white/10">
                 <span className="material-symbols-outlined text-[#9cb4cc] text-[18px] transition-transform duration-300 group-hover:scale-110">

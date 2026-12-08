@@ -47,7 +47,7 @@ const ORDER_COLS = `
 // GET /products  (Publik)
 export const listProducts = async (_req: Request, res: Response): Promise<void> => {
   try {
-    const r = await pool.query(`SELECT ${PRODUCT_COLS} FROM products ORDER BY nama_barang ASC`);
+    const r = await pool.query(`SELECT ${PRODUCT_COLS} FROM products WHERE is_active = TRUE ORDER BY nama_barang ASC`);
     res.json({ data: r.rows });
   } catch (err) {
     console.error(err);
@@ -114,7 +114,7 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
   try {
     const updated = await withTx(actorOf(req), async (c) => {
       const r = await c.query(
-        `UPDATE products SET ${sets}, updated_at = now() WHERE product_id = $1 RETURNING ${PRODUCT_COLS}`,
+        `UPDATE products SET ${sets}, updated_at = now() WHERE product_id = $1 AND is_active = TRUE RETURNING ${PRODUCT_COLS}`,
         [id.data.id, ...values]
       );
       return r.rows[0] ?? null;
@@ -134,7 +134,7 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
   }
 };
 
-// DELETE /products/:id  (Admin)
+// DELETE /products/:id  (Admin) - nonaktifkan produk (soft delete)
 export const deleteProduct = async (req: Request, res: Response): Promise<void> => {
   const id = idParamSchema.safeParse(req.params);
   if (!id.success) {
@@ -143,23 +143,22 @@ export const deleteProduct = async (req: Request, res: Response): Promise<void> 
   }
 
   try {
-    const deleted = await withTx(actorOf(req), async (c) => {
+    const deactivated = await withTx(actorOf(req), async (c) => {
       const r = await c.query(
-        'DELETE FROM products WHERE product_id = $1 RETURNING product_id AS id, nama_barang',
+        `UPDATE products
+         SET is_active = FALSE, updated_at = now()
+         WHERE product_id = $1 AND is_active = TRUE
+         RETURNING product_id AS id, nama_barang`,
         [id.data.id]
       );
       return r.rows[0] ?? null;
     });
-    if (!deleted) {
+    if (!deactivated) {
       res.status(404).json({ message: 'Produk tidak ditemukan' });
       return;
     }
-    res.json({ message: 'Produk berhasil dihapus', data: deleted });
-  } catch (err: any) {
-    if (err?.code === '23503') {
-      res.status(409).json({ message: 'Produk memiliki riwayat pesanan dan tidak dapat dihapus' });
-      return;
-    }
+    res.json({ message: 'Produk berhasil dinonaktifkan', data: deactivated });
+  } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Terjadi kesalahan server' });
   }
@@ -178,7 +177,7 @@ export const createProductOrder = async (req: Request, res: Response): Promise<v
   try {
     const out = await withTx(actorOf(req), async (c) => {
       const prodRes = await c.query(
-        `SELECT ${PRODUCT_COLS} FROM products WHERE product_id = $1 FOR UPDATE`,
+        `SELECT ${PRODUCT_COLS} FROM products WHERE product_id = $1 AND is_active = TRUE FOR UPDATE`,
         [product_id]
       );
       const prod = prodRes.rows[0];
