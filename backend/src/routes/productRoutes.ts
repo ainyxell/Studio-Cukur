@@ -46,7 +46,7 @@ router.get('/', publicLimiter, listProducts);
  *       200:
  *         description: Daftar pesanan produk siap export CSV
  */
-router.get('/orders/export', auth, requireRole('Admin', 'SuperAdmin'), exportProductOrders);
+router.get('/orders/export', auth, requireRole('Admin'), exportProductOrders);
 
 /**
  * @openapi
@@ -74,7 +74,7 @@ router.get('/orders', auth, requireRole('Admin', 'SuperAdmin'), listProductOrder
  *       200:
  *         description: Daftar pesanan produk siap export CSV
  */
-router.get('/orders/export', auth, requireRole('Admin', 'SuperAdmin'), exportProductOrders);
+router.get('/orders/export', auth, requireRole('Admin'), exportProductOrders);
 
 /**
  * @openapi
