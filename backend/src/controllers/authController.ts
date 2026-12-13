@@ -312,29 +312,31 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
 
     const acc = (await pool.query<{ id: string; role: ResetOwner }>(FIND_RESET_ACCOUNT_SQL, [email])).rows[0];
 
-    if (acc) {
-      // Jeda: kalau tautan sudah dibuat dalam 2 menit terakhir, jangan buat dan kirim lagi
-      const baruSaja = await pool.query(
-        `SELECT 1 FROM password_resets
-         WHERE ${OWNER_COLUMN[acc.role]} = $1 AND created_at > now_wib() - INTERVAL '2 minutes'
-         LIMIT 1`,
-        [acc.id]
-      );
-
-      if (baruSaja.rows.length === 0) {
-        const token = await withTx({ id: acc.id, role: acc.role, email, ip }, (c) =>
-          buatTokenReset(c, acc.role, acc.id, RESET_MENIT)
-        );
-
-        const frontendUrl = process.env.FRONTEND_URL || 'https://ronaldalvariano.my.id';
-        sendResetEmail(email, `${frontendUrl}/reset-password?token=${token}`).catch((err) =>
-          console.error('Gagal mengirim email reset:', err)
-        );
-      }
+    if (!acc) {
+      res.status(404).json({ message: 'Email tidak valid atau belum terdaftar' });
+      return;
     }
 
-    // Balasan selalu sama, terdaftar atau tidak
-    res.json({ message: 'Jika email terdaftar, tautan reset password telah dikirim' });
+    // Jeda: kalau tautan sudah dibuat dalam 2 menit terakhir, jangan buat dan kirim lagi
+    const baruSaja = await pool.query(
+      `SELECT 1 FROM password_resets
+       WHERE ${OWNER_COLUMN[acc.role]} = $1 AND created_at > now_wib() - INTERVAL '2 minutes'
+       LIMIT 1`,
+      [acc.id]
+    );
+
+    if (baruSaja.rows.length === 0) {
+      const token = await withTx({ id: acc.id, role: acc.role, email, ip }, (c) =>
+        buatTokenReset(c, acc.role, acc.id, RESET_MENIT)
+      );
+
+      const frontendUrl = process.env.FRONTEND_URL || 'https://ronaldalvariano.my.id';
+      sendResetEmail(email, `${frontendUrl}/reset-password?token=${token}`).catch((err) =>
+        console.error('Gagal mengirim email reset:', err)
+      );
+    }
+
+    res.json({ message: 'Tautan reset password telah dikirim ke email Anda' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Terjadi kesalahan server' });

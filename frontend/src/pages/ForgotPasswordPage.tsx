@@ -22,7 +22,7 @@ export default function ForgotPasswordPage({ onNavigate }) {
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!email.trim() || !emailRegex.test(email.trim())) {
-            setError('Format email tidak valid');
+            setError('Email tidak valid atau belum terdaftar');
             return;
         }
 
