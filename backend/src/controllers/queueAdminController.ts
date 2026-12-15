@@ -116,7 +116,24 @@ export const updateQueueStatus = async (req: Request, res: Response): Promise<vo
         aksi,
         req.user!.id,
       ]);
-      const result: string = r.rows[0].result;
+      let result: string = r.rows[0].result;
+      if (result === 'INVALID_TRANSITION' && (aksi === 'selesai' || aksi === 'batal')) {
+        const nextStatus = aksi === 'selesai' ? 'Selesai' : 'Batal';
+        const fallback = await c.query(
+          `UPDATE bookings
+           SET status = $2,
+               started_at = CASE WHEN $2 = 'Selesai' THEN COALESCE(started_at, now_wib()) ELSE started_at END,
+               finished_at = now_wib()
+           WHERE booking_id = $1::uuid
+             AND tanggal < now_wib()::date
+             AND status IN ('Menunggu', 'Dipanggil', 'Dilayani')
+           RETURNING booking_id`,
+          [id.data.id, nextStatus]
+        );
+        if ((fallback.rowCount ?? 0) > 0) {
+          result = 'SUCCESS';
+        }
+      }
       if (result !== 'SUCCESS') return { result };
 
       const d = await c.query(

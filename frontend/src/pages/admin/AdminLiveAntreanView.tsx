@@ -381,18 +381,20 @@ export default function AdminLiveAntreanView() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              setDownloadError('');
-              setDownloadRange({ dari: selectedDate, sampai: selectedDate });
-              setShowDownloadModal(true);
-            }}
-            className="h-10 px-4 rounded-xl bg-[#1c2432] border border-white/15 text-white text-xs font-bold uppercase tracking-wider cursor-pointer hover:bg-[#253042] hover:border-slate-300/40 hover:shadow-[0_10px_24px_rgba(0,0,0,0.35),0_0_14px_rgba(155,183,212,0.18)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center gap-1.5"
-          >
-            <span className="material-symbols-outlined text-[16px]">download</span>
-            <span>Download Antrean</span>
-          </button>
+          {!isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setDownloadError('');
+                setDownloadRange({ dari: selectedDate, sampai: selectedDate });
+                setShowDownloadModal(true);
+              }}
+              className="h-10 px-4 rounded-xl bg-[#1c2432] border border-white/15 text-white text-xs font-bold uppercase tracking-wider cursor-pointer hover:bg-[#253042] hover:border-slate-300/40 hover:shadow-[0_10px_24px_rgba(0,0,0,0.35),0_0_14px_rgba(155,183,212,0.18)] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center gap-1.5"
+            >
+              <span className="material-symbols-outlined text-[16px]">download</span>
+              <span>Download Antrean</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={fetchAll}
@@ -743,16 +745,23 @@ export default function AdminLiveAntreanView() {
                   <span className="font-bold text-white mr-2">{u.nomor}</span>
                   <span>{u.nama} — {u.treatment} ({u.tanggal}) [{u.status}]</span>
                 </div>
-                <div className="space-x-2 shrink-0">
-                  {String(u.status).toLowerCase() === 'dilayani' && (
-                    <button
-                      type="button"
-                      onClick={() => handleAction(u.id, 'selesai')}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-bold cursor-pointer"
-                    >
-                      Selesai
-                    </button>
-                  )}
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={busyId === u.id}
+                    onClick={() => handleAction(u.id, 'selesai')}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Selesai
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === u.id}
+                    onClick={() => handleAction(u.id, 'batal')}
+                    className="px-2.5 py-1 rounded-lg bg-[#9e3546]/80 hover:bg-[#9e3546] text-rose-100 font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Batal
+                  </button>
                 </div>
               </div>
             ))}
