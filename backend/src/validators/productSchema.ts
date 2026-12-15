@@ -15,7 +15,7 @@ export const createProductSchema = z.object({
   harga_jual: z.coerce.number().int('Harga jual harus bilangan bulat').min(1, 'Harga jual minimal Rp 1'),
   stok: z.coerce.number().int('Stok harus bilangan bulat').min(0, 'Stok tidak boleh negatif'),
   satuan: z.string().trim().min(1).max(30).optional().default('Pcs'),
-  image_url: z.string().trim().max(500).optional().default(''),
+  image_url: z.string().trim().max(1500000, 'Ukuran foto terlalu besar').optional().default(''),
   tersedia: z.boolean().optional(),
 });
 

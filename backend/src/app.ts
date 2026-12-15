@@ -47,6 +47,7 @@ app.use(
   })
 );
 
+app.use('/api/v1/products', express.json({ limit: '2mb' }));
 app.use(express.json({ limit: '10kb' }));
 
 app.use(cookieParser());
