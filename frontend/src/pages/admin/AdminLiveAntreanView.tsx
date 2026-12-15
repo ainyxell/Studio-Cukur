@@ -132,7 +132,7 @@ export default function AdminLiveAntreanView() {
       });
   }, [showManualModal, manualForm.tanggal, validateWalkInDate]);
 
-  const handleAction = async (id: string, aksi: 'panggil' | 'konfirmasi' | 'selesai' | 'skip') => {
+  const handleAction = async (id: string, aksi: 'panggil' | 'konfirmasi' | 'selesai' | 'skip' | 'batal') => {
     setError('');
     setBusyId(id);
     try {
@@ -738,6 +738,11 @@ export default function AdminLiveAntreanView() {
               Antrean Tanggal Lalu yang Belum Diselesaikan ({unfinished.length})
             </h3>
           </div>
+          {error && (
+            <div className="mx-5 mt-3 p-3 rounded-xl bg-[#28151a]/95 border border-[#c97885]/40 text-[#f0c4cb] text-xs">
+              {error}
+            </div>
+          )}
           <div className="divide-y divide-white/5">
             {unfinished.map((u) => (
               <div key={u.id} className="px-5 py-3 flex items-center justify-between gap-4 text-xs text-slate-200">

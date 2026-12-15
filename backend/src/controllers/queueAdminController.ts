@@ -131,8 +131,8 @@ export const updateQueueStatus = async (req: Request, res: Response): Promise<vo
         const nextStatus = aksi === 'selesai' ? 'Selesai' : 'Batal';
         const fallback = await c.query(
           `UPDATE bookings
-           SET status = $2,
-               started_at = CASE WHEN $2 = 'Selesai' THEN COALESCE(started_at, now_wib()) ELSE started_at END,
+           SET status = $2::varchar,
+               started_at = CASE WHEN $2::varchar = 'Selesai' THEN COALESCE(started_at, now_wib()) ELSE started_at END,
                finished_at = now_wib()
            WHERE booking_id = $1::uuid
              AND tanggal < now_wib()::date
