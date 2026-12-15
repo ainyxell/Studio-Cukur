@@ -111,6 +111,16 @@ export const updateQueueStatus = async (req: Request, res: Response): Promise<vo
 
   try {
     const out = await withTx(actorOf(req), async (c) => {
+      if (req.user!.role === 'SuperAdmin') {
+        const chk = await c.query(
+          `SELECT 1 FROM bookings WHERE booking_id = $1::uuid AND tanggal < now_wib()::date`,
+          [id.data.id]
+        );
+        if ((chk.rowCount ?? 0) > 0) {
+          return { result: 'FORBIDDEN_UNFINISHED' };
+        }
+      }
+
       const r = await c.query(`SELECT sp_update_queue_status($1::uuid, $2::varchar, $3::uuid, NULL) AS result`, [
         id.data.id,
         aksi,
@@ -150,6 +160,7 @@ export const updateQueueStatus = async (req: Request, res: Response): Promise<vo
       return;
     }
     const errors: Record<string, [number, string]> = {
+      FORBIDDEN_UNFINISHED: [403, 'Hanya Admin yang dapat mengubah status antrean belum selesai'],
       NOT_FOUND: [404, 'Antrean tidak ditemukan'],
       INVALID_TRANSITION: [409, `Aksi ${aksi} tidak bisa dilakukan pada status antrean saat ini`],
       NOT_TODAY: [409, 'Hanya antrean hari ini yang bisa dipanggil atau di-skip'],

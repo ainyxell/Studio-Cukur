@@ -745,24 +745,26 @@ export default function AdminLiveAntreanView() {
                   <span className="font-bold text-white mr-2">{u.nomor}</span>
                   <span>{u.nama} — {u.treatment} ({u.tanggal}) [{u.status}]</span>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={busyId === u.id}
-                    onClick={() => handleAction(u.id, 'selesai')}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-50"
-                  >
-                    Selesai
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === u.id}
-                    onClick={() => handleAction(u.id, 'batal')}
-                    className="px-2.5 py-1 rounded-lg bg-[#9e3546]/80 hover:bg-[#9e3546] text-rose-100 font-bold cursor-pointer disabled:opacity-50"
-                  >
-                    Batal
-                  </button>
-                </div>
+                {!isSuperAdmin && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busyId === u.id}
+                      onClick={() => handleAction(u.id, 'selesai')}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      Selesai
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === u.id}
+                      onClick={() => handleAction(u.id, 'batal')}
+                      className="px-2.5 py-1 rounded-lg bg-[#9e3546]/80 hover:bg-[#9e3546] text-rose-100 font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
